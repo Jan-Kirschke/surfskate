@@ -5,10 +5,38 @@ export function detectBrowserLang(): Lang {
   return navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
 }
 
+export function formatRelativeDate(iso: string, lang: Lang): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.max(0, Math.floor(diffMs / 60_000));
+  if (mins < 60) {
+    if (mins < 2) return lang === "de" ? "gerade eben" : "just now";
+    return lang === "de" ? `vor ${mins} Min.` : `${mins}m ago`;
+  }
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) {
+    return lang === "de" ? `vor ${hours} Std.` : `${hours}h ago`;
+  }
+  const days = Math.floor(hours / 24);
+  if (days < 30) {
+    return lang === "de"
+      ? `vor ${days} ${days === 1 ? "Tag" : "Tagen"}`
+      : `${days}d ago`;
+  }
+  const months = Math.floor(days / 30);
+  return lang === "de"
+    ? `vor ${months} ${months === 1 ? "Monat" : "Monaten"}`
+    : `${months}mo ago`;
+}
+
 const dict = {
   de: {
     appName: "RollSpot",
-    demoBanner: "Köln Demo-Modus (ohne Supabase-Login)",
+    searchPlaceholder: "Spot, Veedel oder Marke suchen...",
+    mapView: "Karte",
+    listView: "Liste",
+    offlineBanner: "Offline — zeige zwischengespeicherte Spots",
+    noMatchingSpots: "Keine Spots passend zum Filter.",
+    resetFilters: "Filter zurücksetzen",
     allTypes: "Alle Spots",
     spotTypes: {
       flatground: "Flatground",
@@ -21,7 +49,7 @@ const dict = {
       parking_tolerance: "Parkdeck / Abends-So",
       skatepark: "Skatepark",
     } satisfies Record<AccessType, string>,
-    minSurface: "Belag min.",
+    minSurface: "≥",
     rainSafe: "Regensicher",
     litNight: "Beleuchtet",
     shops: "Shops",
@@ -31,16 +59,18 @@ const dict = {
     locateMe: "Mein Standort",
     surfaceLabel: "Belag-Qualität",
     surfaceScaleHint: "1 = rau/Risse, 5 = spiegelglatt",
+    ratingsCountSingular: "Bewertung",
     ratingsCount: "Bewertungen",
-    openInMaps: "In Maps öffnen",
-    reportSpot: "Melden / Weg",
-    reportedThanks: "Danke — Meldung gespeichert.",
+    openInMaps: "Maps",
+    shareSpot: "Teilen",
+    linkCopied: "Link kopiert!",
+    reportSpot: "Melden",
+    reportedThanks: "Gemeldet",
     statusUpdates: "Aktuelle Checks & Bewertungen",
     noUpdatesYet: "Noch keine weiteren Updates.",
     addUpdateTitle: "Belag neu bewerten / Status teilen",
     statusPlaceholder: "z.B. Alles trocken & glatt / Grade Baustelle",
     submitUpdate: "Check posten",
-    loginRequiredHint: "Kurzer Login nötig, um Spots & Checks zu posten.",
     partnerBadge: "Partner",
     brandsCarried: "Marken",
     demoBoards: "Testboards",
@@ -48,8 +78,9 @@ const dict = {
     no: "Nein",
     visitShop: "Website / Shop",
     newSpotTitle: "Neuen Spot eintragen",
-    pickOnMapHint: "Tippe auf die Karte oder nutze GPS, um den Pin zu setzen.",
-    useMyGps: "GPS nutzen",
+    moveMapCrosshair: "Karte unter das Fadenkreuz schieben",
+    confirmLocation: "Position wählen",
+    useMyGps: "GPS",
     nearbyWarningTitle: "Ähnlicher Spot ganz in der Nähe:",
     nearbyWarningHint: "Lieber dort ein Belag-Update posten, statt doppelt anzulegen?",
     spotName: "Spot-Name",
@@ -58,7 +89,8 @@ const dict = {
     accessType: "Zugang",
     noteLabel: "Kurze Notiz (optional)",
     notePlaceholder: "z.B. Abends ruhig, perfekter Rollwiderstand",
-    photosLabel: "Fotos (optional, max. 3)",
+    photosLabel: "Fotos hinzufügen (optional, max. 3)",
+    removePhoto: "Foto entfernen",
     compressingPhotos: "Fotos werden komprimiert...",
     publishSpot: "Spot veröffentlichen",
     publishing: "Wird gespeichert...",
@@ -71,15 +103,22 @@ const dict = {
     sendMagicLink: "Magic-Link senden",
     magicLinkSent: "Check dein Postfach! Klicke auf den Link in der E-Mail.",
     continueDemo: "Weiter mit Nickname",
-    tapMapToPlace: "Tippe auf die Karte für den neuen Spot-Pin (oder Abbrechen).",
     cancel: "Abbrechen",
     legalImprint: "Impressum",
     legalPrivacy: "Datenschutz",
+    infoLabel: "Info & Rechtliches",
     close: "Schließen",
+    spotsHeading: "Spots in der Nähe",
+    shopsHeading: "Surfskate Shops",
   },
   en: {
     appName: "RollSpot",
-    demoBanner: "Cologne Demo Mode (no Supabase env configured)",
+    searchPlaceholder: "Search spot, district, or brand...",
+    mapView: "Map",
+    listView: "List",
+    offlineBanner: "Offline — showing cached spots",
+    noMatchingSpots: "No spots match your filters.",
+    resetFilters: "Reset filters",
     allTypes: "All spots",
     spotTypes: {
       flatground: "Flatground",
@@ -92,7 +131,7 @@ const dict = {
       parking_tolerance: "Parking / Evening-Sun",
       skatepark: "Skatepark",
     } satisfies Record<AccessType, string>,
-    minSurface: "Surface min.",
+    minSurface: "≥",
     rainSafe: "Rain-safe",
     litNight: "Lit at night",
     shops: "Shops",
@@ -102,16 +141,18 @@ const dict = {
     locateMe: "My location",
     surfaceLabel: "Surface Quality",
     surfaceScaleHint: "1 = rough/cracks, 5 = glass-smooth",
+    ratingsCountSingular: "rating",
     ratingsCount: "ratings",
-    openInMaps: "Open in Maps",
-    reportSpot: "Report / Gone",
-    reportedThanks: "Thanks — report recorded.",
+    openInMaps: "Maps",
+    shareSpot: "Share",
+    linkCopied: "Copied!",
+    reportSpot: "Report",
+    reportedThanks: "Reported",
     statusUpdates: "Recent checks & ratings",
     noUpdatesYet: "No community updates yet.",
     addUpdateTitle: "Re-rate surface / share status",
     statusPlaceholder: "e.g. Dry and butter smooth / Construction now",
     submitUpdate: "Post check",
-    loginRequiredHint: "Quick sign-in required to add spots or post checks.",
     partnerBadge: "Partner",
     brandsCarried: "Brands",
     demoBoards: "Demo boards",
@@ -119,8 +160,9 @@ const dict = {
     no: "No",
     visitShop: "Website / Shop",
     newSpotTitle: "Add a Surfskate Spot",
-    pickOnMapHint: "Tap the map or use GPS to place the pin.",
-    useMyGps: "Use GPS",
+    moveMapCrosshair: "Pan map to position the crosshair",
+    confirmLocation: "Set pin here",
+    useMyGps: "GPS",
     nearbyWarningTitle: "Existing spot nearby:",
     nearbyWarningHint: "Consider posting a surface update there instead of a duplicate.",
     spotName: "Spot name",
@@ -129,7 +171,8 @@ const dict = {
     accessType: "Access",
     noteLabel: "Short note (optional)",
     notePlaceholder: "e.g. Quiet after 7pm, smooth asphalt",
-    photosLabel: "Photos (optional, max 3)",
+    photosLabel: "Add photos (optional, max 3)",
+    removePhoto: "Remove photo",
     compressingPhotos: "Compressing photos...",
     publishSpot: "Publish spot",
     publishing: "Saving...",
@@ -142,11 +185,13 @@ const dict = {
     sendMagicLink: "Send magic link",
     magicLinkSent: "Check your inbox and click the login link.",
     continueDemo: "Continue with nickname",
-    tapMapToPlace: "Tap the map to place your spot pin (or Cancel).",
     cancel: "Cancel",
     legalImprint: "Imprint",
     legalPrivacy: "Privacy",
+    infoLabel: "Info & Legal",
     close: "Close",
+    spotsHeading: "Nearby spots",
+    shopsHeading: "Surfskate shops",
   },
 } as const;
 

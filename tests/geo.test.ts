@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   computeAverageSurface,
+  filterShops,
   filterSpots,
   findNearbySpots,
+  formatDistance,
   haversineMeters,
+  sortByDistance,
 } from "../src/lib/geo.ts";
-import { SEED_SPOTS } from "../src/lib/seed-cologne.ts";
+import { SEED_SHOPS, SEED_SPOTS } from "../src/lib/seed-cologne.ts";
 
 test("haversineMeters measures short Cologne distances accurately", () => {
   const a = { lat: 50.95286, lng: 6.98081 }; // Zoobrücke
@@ -23,24 +26,38 @@ test("findNearbySpots flags duplicates within 100m and ignores far spots", () =>
   assert.ok(matches[0].distanceMeters <= 100);
 });
 
-test("filterSpots combines type, minSurface, and rainSafeOnly", () => {
+test("filterSpots combines type, minSurface, rainSafeOnly, and search query", () => {
   const rainSpots = filterSpots(SEED_SPOTS, {
     spotType: "all",
     minSurface: 4,
     rainSafeOnly: true,
     showShops: true,
+    query: "",
   });
   assert.equal(rainSpots.length, 1);
   assert.equal(rainSpots[0].id, "cgn-zoobruecke");
 
-  const pumptracks = filterSpots(SEED_SPOTS, {
-    spotType: "pumptrack",
-    minSurface: 4.5,
+  const ehrenfeldSpots = filterSpots(SEED_SPOTS, {
+    spotType: "all",
+    minSurface: 1,
     rainSafeOnly: false,
     showShops: false,
+    query: "ehrenfeld",
   });
-  assert.equal(pumptracks.length, 1);
-  assert.equal(pumptracks[0].id, "cgn-porz-pumptrack");
+  assert.equal(ehrenfeldSpots.length, 2);
+});
+
+test("filterShops matches shop brands and names", () => {
+  const carverShops = filterShops(SEED_SHOPS, "carver");
+  assert.equal(carverShops.length, 2);
+});
+
+test("sortByDistance orders closest spots first and formats distance", () => {
+  const origin = { lat: 50.95286, lng: 6.98081 }; // right at Zoobrücke
+  const sorted = sortByDistance(SEED_SPOTS, origin);
+  assert.equal(sorted[0].item.id, "cgn-zoobruecke");
+  assert.equal(formatDistance(48), "50 m");
+  assert.equal(formatDistance(1460), "1.5 km");
 });
 
 test("computeAverageSurface updates running mean and clamps bounds", () => {

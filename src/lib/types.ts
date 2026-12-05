@@ -47,6 +47,7 @@ export interface SpotFilters {
   minSurface: number; // 1..5
   rainSafeOnly: boolean;
   showShops: boolean;
+  query: string;
 }
 
 export interface UserSession {

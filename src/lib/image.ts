@@ -27,6 +27,18 @@ export async function compressImage(
     );
   });
 
-  const previewUrl = URL.createObjectURL(blob);
+  const previewUrl = await blobToDataUrl(blob);
   return { blob, previewUrl };
+}
+
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Failed to read image"));
+    };
+    reader.onerror = () => reject(new Error("Failed to read image"));
+    reader.readAsDataURL(blob);
+  });
 }

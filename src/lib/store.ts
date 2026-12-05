@@ -6,6 +6,8 @@ import type { AccessType, Shop, Spot, SpotRating, SpotType, UserSession } from "
 const DEMO_SPOTS_KEY = "rollspot_demo_spots_v1";
 const DEMO_RATINGS_KEY = "rollspot_demo_ratings_v1";
 const DEMO_USER_KEY = "rollspot_demo_user_v1";
+const CACHE_SPOTS_KEY = "rollspot_cached_spots_v1";
+const CACHE_SHOPS_KEY = "rollspot_cached_shops_v1";
 
 function readStorage<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -22,7 +24,7 @@ function writeStorage<T>(key: string, value: T) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // shortcut: ignore storage quota errors in demo mode
+    // shortcut: ignore storage quota errors
   }
 }
 
@@ -86,70 +88,80 @@ export async function fetchSpotsAndShops(bounds?: {
   minLng: number;
   maxLat: number;
   maxLng: number;
-}): Promise<{ spots: Spot[]; shops: Shop[] }> {
+}): Promise<{ spots: Spot[]; shops: Shop[]; fromCache: boolean }> {
   const supabase = getSupabaseClient();
   if (!supabase) {
     const spots = readStorage<Spot[]>(DEMO_SPOTS_KEY, SEED_SPOTS);
-    return { spots, shops: SEED_SHOPS };
+    return { spots, shops: SEED_SHOPS, fromCache: false };
   }
 
-  let spotsQuery = supabase
-    .from("spots")
-    .select(
-      "id,name,lat,lng,spot_type,access_type,surface_avg,rating_count,rain_safe,lit_night,note,photo_urls,author_nickname,created_at"
-    )
-    .order("created_at", { ascending: false })
-    .limit(300);
+  try {
+    let spotsQuery = supabase
+      .from("spots")
+      .select(
+        "id,name,lat,lng,spot_type,access_type,surface_avg,rating_count,rain_safe,lit_night,note,photo_urls,author_nickname,created_at"
+      )
+      .order("created_at", { ascending: false })
+      .limit(300);
 
-  if (bounds) {
-    spotsQuery = spotsQuery
-      .gte("lat", bounds.minLat)
-      .lte("lat", bounds.maxLat)
-      .gte("lng", bounds.minLng)
-      .lte("lng", bounds.maxLng);
+    if (bounds) {
+      spotsQuery = spotsQuery
+        .gte("lat", bounds.minLat)
+        .lte("lat", bounds.maxLat)
+        .gte("lng", bounds.minLng)
+        .lte("lng", bounds.maxLng);
+    }
+
+    const [{ data: spotsRows, error: spotsErr }, { data: shopsRows, error: shopsErr }] =
+      await Promise.all([
+        spotsQuery,
+        supabase
+          .from("shops")
+          .select("id,name,lat,lng,address,url,brands,demo_available,is_partner"),
+      ]);
+
+    if (spotsErr) throw spotsErr;
+    if (shopsErr) throw shopsErr;
+
+    const spots: Spot[] = (spotsRows ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      lat: r.lat,
+      lng: r.lng,
+      spotType: r.spot_type as SpotType,
+      accessType: r.access_type as AccessType,
+      surfaceAvg: Number(r.surface_avg),
+      ratingCount: Number(r.rating_count),
+      rainSafe: Boolean(r.rain_safe),
+      litNight: Boolean(r.lit_night),
+      note: r.note ?? "",
+      photoUrls: Array.isArray(r.photo_urls) ? r.photo_urls : [],
+      authorNickname: r.author_nickname ?? "Rider",
+      createdAt: r.created_at,
+    }));
+
+    const shops: Shop[] = (shopsRows ?? []).map((s) => ({
+      id: s.id,
+      name: s.name,
+      lat: s.lat,
+      lng: s.lng,
+      address: s.address,
+      url: s.url ?? "",
+      brands: Array.isArray(s.brands) ? s.brands : [],
+      demoAvailable: Boolean(s.demo_available),
+      isPartner: Boolean(s.is_partner),
+    }));
+
+    writeStorage(CACHE_SPOTS_KEY, spots);
+    writeStorage(CACHE_SHOPS_KEY, shops);
+    return { spots, shops, fromCache: false };
+  } catch {
+    return {
+      spots: readStorage<Spot[]>(CACHE_SPOTS_KEY, SEED_SPOTS),
+      shops: readStorage<Shop[]>(CACHE_SHOPS_KEY, SEED_SHOPS),
+      fromCache: true,
+    };
   }
-
-  const [{ data: spotsRows, error: spotsErr }, { data: shopsRows, error: shopsErr }] =
-    await Promise.all([
-      spotsQuery,
-      supabase
-        .from("shops")
-        .select("id,name,lat,lng,address,url,brands,demo_available,is_partner"),
-    ]);
-
-  if (spotsErr) throw spotsErr;
-  if (shopsErr) throw shopsErr;
-
-  const spots: Spot[] = (spotsRows ?? []).map((r) => ({
-    id: r.id,
-    name: r.name,
-    lat: r.lat,
-    lng: r.lng,
-    spotType: r.spot_type as SpotType,
-    accessType: r.access_type as AccessType,
-    surfaceAvg: Number(r.surface_avg),
-    ratingCount: Number(r.rating_count),
-    rainSafe: Boolean(r.rain_safe),
-    litNight: Boolean(r.lit_night),
-    note: r.note ?? "",
-    photoUrls: Array.isArray(r.photo_urls) ? r.photo_urls : [],
-    authorNickname: r.author_nickname ?? "Rider",
-    createdAt: r.created_at,
-  }));
-
-  const shops: Shop[] = (shopsRows ?? []).map((s) => ({
-    id: s.id,
-    name: s.name,
-    lat: s.lat,
-    lng: s.lng,
-    address: s.address,
-    url: s.url ?? "",
-    brands: Array.isArray(s.brands) ? s.brands : [],
-    demoAvailable: Boolean(s.demo_available),
-    isPartner: Boolean(s.is_partner),
-  }));
-
-  return { spots, shops };
 }
 
 export async function fetchSpotRatings(spotId: string): Promise<SpotRating[]> {
