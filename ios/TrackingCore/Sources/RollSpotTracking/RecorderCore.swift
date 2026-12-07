@@ -35,6 +35,8 @@ public final class RecorderCore {
     public private(set) var draft: TrackDraft?
     private let file: URL
     private let encoder = JSONEncoder()
+    // Fault-injection seam: reproduce short writes without filling the device disk.
+    var writeJournalData: (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) }
     public init(directory: URL) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         file = directory.appendingPathComponent("recording.jsonl")
@@ -82,7 +84,7 @@ public final class RecorderCore {
         }
         let handle = try FileHandle(forWritingTo: file)
         defer { try? handle.close() }
-        try handle.seekToEnd(); try handle.write(contentsOf: data); try handle.synchronize()
+        try handle.seekToEnd(); try writeJournalData(handle, data); try handle.synchronize()
     }
     private func commit(_ state: TrackDraft) throws {
         try append(JournalEntry(draft: state)); draft = state

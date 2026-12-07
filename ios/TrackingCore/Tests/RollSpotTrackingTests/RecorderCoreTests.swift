@@ -43,6 +43,24 @@ final class RecorderCoreTests: XCTestCase {
         _=try recovered.accept(TrackFix(lat:50.95,lng:6.99,time:200000,accuracy:5),now:200000)
         XCTAssertEqual(try RecorderCore(directory:dir).draft?.fixes.count,2)
     }
+    func testShortWriteThenResumeKeepsTheJournalRecoverable() throws {
+        let dir=directory();defer{try? FileManager.default.removeItem(at:dir)}
+        let core=try RecorderCore(directory:dir);try core.control("start",now:100000)
+        _=try core.accept(TrackFix(lat:50.95,lng:6.98,time:100000,accuracy:5),now:100000)
+        let write=core.writeJournalData
+        core.writeJournalData={handle,data in
+            try handle.write(contentsOf:Data(data.prefix(12)))
+            throw RecordingError.invalid("Simulated disk failure")
+        }
+        XCTAssertThrowsError(try core.control("pause",now:110000))
+        core.halt(now:110000)
+        core.writeJournalData=write
+        try core.control("resume",now:200000)
+        _=try core.accept(TrackFix(lat:50.95,lng:6.99,time:200000,accuracy:5),now:200000)
+        let recovered=try RecorderCore(directory:dir)
+        XCTAssertEqual(recovered.draft?.fixes.count,2)
+        XCTAssertEqual(recovered.draft?.status,"paused")
+    }
     func testDiscardAndStorageFailure() throws {
         let dir=directory();defer{try? FileManager.default.removeItem(at:dir)}
         let core=try RecorderCore(directory:dir);try core.control("start",now:100000)
