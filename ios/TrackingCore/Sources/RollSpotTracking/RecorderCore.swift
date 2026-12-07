@@ -34,6 +34,7 @@ private struct JournalEntry: Codable {
 public final class RecorderCore {
     public private(set) var draft: TrackDraft?
     private let file: URL
+    private var pendingTruncation: UInt64?
     private let encoder = JSONEncoder()
     // Fault-injection seam: reproduce short writes without filling the device disk.
     var writeJournalData: (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) }
@@ -84,7 +85,13 @@ public final class RecorderCore {
         }
         let handle = try FileHandle(forWritingTo: file)
         defer { try? handle.close() }
-        try handle.seekToEnd(); try writeJournalData(handle, data); try handle.synchronize()
+        if let offset = pendingTruncation {
+            try handle.truncate(atOffset: offset); try handle.synchronize()
+            pendingTruncation = nil
+        }
+        let offset = try handle.seekToEnd()
+        do { try writeJournalData(handle, data); try handle.synchronize() }
+        catch { pendingTruncation = offset; throw error }
     }
     private func commit(_ state: TrackDraft) throws {
         try append(JournalEntry(draft: state)); draft = state
@@ -92,7 +99,7 @@ public final class RecorderCore {
     public func control(_ action: String, now: Double) throws {
         if action == "discard" {
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
-            draft = nil; return
+            pendingTruncation = nil; draft = nil; return
         }
         if action == "start" {
             guard draft == nil else { throw RecordingError.invalid("Save or discard the current recording first") }

@@ -88,7 +88,13 @@ public class RollSpotRecorder: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDel
                 manager.allowsBackgroundLocationUpdates=true;manager.startUpdatingLocation()
             } else { manager.stopUpdatingLocation();manager.allowsBackgroundLocationUpdates=false }
             let result=try state();call.resolve(result);notifyListeners("change",data:result)
-        } catch { failed(error,call:call) }
+        } catch {
+            if ["pause","stop","discard"].contains(action) {
+                manager.stopUpdatingLocation();manager.allowsBackgroundLocationUpdates=false;core?.halt(now:now)
+                if let result=try? state() { notifyListeners("change",data:result) }
+            }
+            failed(error,call:call)
+        }
     }
     @objc func waypoint(_ call:CAPPluginCall) {
         DispatchQueue.main.async { do {
@@ -114,12 +120,14 @@ public class RollSpotRecorder: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDel
         }
     }
     public func locationManagerDidChangeAuthorization(_ manager:CLLocationManager) {
-        if pendingControl != nil || !pendingLocations.isEmpty { authorize() }
-        else if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted {
-            manager.stopUpdatingLocation()
-            if core?.draft?.status == "recording" { try? core?.control("pause",now:now) }
+        if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted {
+            manager.stopUpdatingLocation();manager.allowsBackgroundLocationUpdates=false
+            if core?.draft?.status == "recording" {
+                do { try core?.control("pause",now:now) } catch { core?.halt(now:now) }
+            }
+            rejectPending("Location permission revoked")
             if let result=try? state() { notifyListeners("change",data:result.merging(["error":"Location permission revoked; recording paused"],uniquingKeysWith:{$1})) }
-        }
+        } else if pendingControl != nil || !pendingLocations.isEmpty { authorize() }
     }
     public func locationManager(_ manager:CLLocationManager,didUpdateLocations locations:[CLLocation]) {
         for p in locations {
@@ -163,7 +171,10 @@ public class RollSpotRecorder: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDel
     }
     public func locationManager(_ manager:CLLocationManager,didFailWithError error:Error) {
         for call in pendingLocations { call.reject(error.localizedDescription) };pendingLocations=[]
-        if (error as? CLError)?.code == .denied { manager.stopUpdatingLocation();manager.allowsBackgroundLocationUpdates=false;try? core?.control("pause",now:now) }
+        if (error as? CLError)?.code == .denied {
+            manager.stopUpdatingLocation();manager.allowsBackgroundLocationUpdates=false
+            do { try core?.control("pause",now:now) } catch { core?.halt(now:now) }
+        }
         let result=(try? state()) ?? [:]
         notifyListeners("change",data:result.merging(["error":error.localizedDescription],uniquingKeysWith:{$1}))
     }
