@@ -1,0 +1,93 @@
+name: Release to TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      NEXT_PUBLIC_SITE_URL: https://rollspot.jankirschke.de
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_OPERATOR_NAME: Jan Kirschke
+      NEXT_PUBLIC_OPERATOR_EMAIL: mail@jankirschke.de
+      NEXT_PUBLIC_OPERATOR_ADDRESS: ${{ secrets.OPERATOR_ADDRESS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-fund --no-audit
+      - run: npm test && npm run typecheck
+      - run: swift test --package-path ios/TrackingCore
+      - run: npm run release:check && npm run ios:sync
+      - name: Import distribution signing material
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+          for (const [name,file] of [['CERTIFICATE','rollspot-cert.p12'],['PROFILE','rollspot.mobileprovision']]) {
+            if (!process.env[name]) throw new Error('Missing signing secret: '+name);
+            writeFileSync(process.env.RUNNER_TEMP+'/'+file, Buffer.from(process.env[name],'base64'), {mode:0o600});
+          }
+          JS
+          KEYCHAIN="$RUNNER_TEMP/rollspot-signing.keychain-db"
+          PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$PASSWORD"
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/rollspot-cert.p12" -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN"
+          security cms -D -i "$RUNNER_TEMP/rollspot.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
+          APP_ID=$(/usr/libexec/PlistBuddy -c 'Print Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
+          test "$APP_ID" = "$APPLE_TEAM_ID.de.jankirschke.rollspot"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/rollspot.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
+      - name: Archive and export
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/RollSpot.xcarchive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>signingStyle</key><string>manual</string><key>teamID</key><string>$APPLE_TEAM_ID</string><key>provisioningProfiles</key><dict><key>de.jankirschke.rollspot</key><string>$PROFILE_UUID</string></dict></dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/RollSpot.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
+      - name: Upload to App Store Connect
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs';
+          for(const name of ['KEY_ID','ISSUER_ID','KEY'])if(!process.env[name])throw new Error('Missing App Store Connect secret: '+name);
+          writeFileSync(process.env.RUNNER_TEMP+'/appstore-key.json',JSON.stringify({key_id:process.env.KEY_ID,issuer_id:process.env.ISSUER_ID,key:Buffer.from(process.env.KEY,'base64').toString('utf8')}),{mode:0o600});
+          JS
+          fastlane run upload_to_testflight api_key_path:"$RUNNER_TEMP/appstore-key.json" ipa:"$RUNNER_TEMP/export/App.ipa" skip_waiting_for_build_processing:true
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/rollspot-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/rollspot-cert.p12" "$RUNNER_TEMP/rollspot.mobileprovision" "$RUNNER_TEMP/profile.plist" "$RUNNER_TEMP/appstore-key.json"
+          if [ -n "${PROFILE_UUID:-}" ]; then rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"; fi

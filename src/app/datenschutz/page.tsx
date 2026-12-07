@@ -1,29 +1,4 @@
 import Link from "next/link";
-
-export default function DatenschutzPage() {
-  return (
-    <main className="mx-auto max-w-2xl px-5 py-10 text-slate-200">
-      <Link href="/" className="text-sm text-sky-400 hover:underline">
-        ← Zurück zur Karte / Back to map
-      </Link>
-      <h1 className="mt-4 text-2xl font-bold text-white">Datenschutz / Privacy</h1>
-      <div className="mt-4 space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm leading-relaxed text-slate-300">
-        <p>
-          <strong>Kartenansicht ohne Login:</strong> Das Ansehen von Spots und Shops erfordert kein
-          Benutzerkonto. Standortabfragen („Mein Standort“) erfolgen ausschließlich lokal im Browser
-          zur Zentrierung der Karte.
-        </p>
-        <p>
-          <strong>Kartenkacheln:</strong> Die Karte lädt Vektorkacheln von OpenFreeMap /
-          OpenStreetMap, wodurch Ihre IP-Adresse technisch bedingt an den Kachel-Server übermittelt
-          wird.
-        </p>
-        <p>
-          <strong>Beiträge &amp; Login:</strong> Bei Anmeldung per Magic-Link (Supabase) wird Ihre
-          E-Mail-Adresse ausschließlich zur Authentifizierung gespeichert und niemals öffentlich
-          angezeigt. Öffentlich sichtbar ist nur Ihr gewählter Nickname.
-        </p>
-      </div>
-    </main>
-  );
+export default function DatenschutzPage(){
+ return <main className="legal"><Link href="/">← ROLLSPOT</Link><h1>Datenschutz</h1><h2>Verantwortlicher</h2><p>{process.env.NEXT_PUBLIC_OPERATOR_NAME||"Jan Kirschke"}, {process.env.NEXT_PUBLIC_OPERATOR_EMAIL||"mail@jankirschke.de"}. Die vollständige Anschrift findest du im <Link href="/impressum/">Impressum</Link>.</p><h2>Standort und Aufnahmen</h2><p>Nur nach deiner Einwilligung und einer von dir gestarteten Aufnahme verarbeitet RollSpot präzise Standortdaten, Zeitstempel und GPS-Genauigkeit. Die iPhone-App speichert diese während der Aufnahme auch bei gesperrtem Display lokal. Pause bzw. Stop beendet die laufende Standortaufzeichnung. Ein separates „Follow“ oder „Mein Standort“ verwendet den Standort zur Positionsanzeige. Lokale Rohaufzeichnungen werden nicht automatisch veröffentlicht.</p><h2>Veröffentlichung und Fotos</h2><p>Erst wenn du ausdrücklich veröffentlichst, werden die vereinfachte Strecke, Tour-Metadaten, Nickname, Waypoints und ausgewählte Fotos an Supabase übertragen. Start- und Endpunkte sind Bestandteil der veröffentlichten Route. Fotos werden vor dem Upload neu als verkleinerte WebP-Dateien erzeugt; ursprüngliche EXIF-Metadaten werden nicht mitgesendet.</p><p>Öffentliche Touren sind ohne Anmeldung sichtbar. Link-only-Touren erscheinen nicht in der öffentlichen Liste, können aber von jeder Person mit dem vollständigen Link geöffnet werden. Empfänger können diesen Link weitergeben. Foto-URLs sind zeitlich begrenzt. Bereits heruntergeladene oder geteilte Kopien können wir nicht zurückrufen.</p><h2>Anmeldung und Infrastruktur</h2><p>Die Anmeldung per E-Mail-Link erfolgt über Supabase. E-Mail-Adresse und Authentifizierungsdaten werden nicht als öffentliche Profildaten angezeigt. Veröffentlichte Beiträge sind über eine interne Nutzerkennung mit dem Konto verbunden. Der Betrieb ist mit einem Supabase-Projekt in einer EU-Region und Webhosting bei Hetzner vorgesehen; die konkrete Projektkonfiguration ist vor dem öffentlichen Start zu prüfen.</p><p>Karten und Schriften innerhalb der Karte werden von OpenFreeMap geladen. Dabei werden technisch insbesondere IP-Adresse und angeforderte Kartenbereiche an den Anbieter übermittelt. Die Oberflächenschriften werden lokal mit der App ausgeliefert. Beim Öffnen externer Shop- oder Kartenlinks gelten die Datenschutzbestimmungen des jeweiligen Anbieters.</p><h2>Lokale Speicherung</h2><p>Browser-Aufnahmen und lokale Touren werden in IndexedDB gespeichert, native Aufnahmen in einer geschützten Datei auf dem Gerät. Die App verwendet lokalen Speicher für Sprache, Anmeldung und Offline-Daten sowie im Web einen Cache für die App-Oberfläche. Es gibt keine Werbe- oder Analyse-Tracker. Browserdaten können vom Betriebssystem gelöscht werden; bewahre wichtige Touren zusätzlich als Export auf.</p><h2>Löschen und deine Rechte</h2><p>Eigene Touren und das Konto können im Profil gelöscht werden. Beim Löschen des Kontos werden die zugehörigen veröffentlichten Touren und Fotos entfernt. Nur lokal gespeicherte Aufnahmen kannst du direkt auf dem jeweiligen Gerät verwerfen. Du hast nach Maßgabe der DSGVO insbesondere Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerruf deiner Einwilligung und Beschwerde bei einer Aufsichtsbehörde. Für Anfragen: <a href="mailto:mail@jankirschke.de">mail@jankirschke.de</a>.</p><p className="notice">Diese Erklärung muss vor dem öffentlichen Betrieb mit dem tatsächlichen Hosting, den Auftragsverarbeitungsvereinbarungen, Löschfristen und den vollständigen Betreiberangaben abgeglichen werden.</p></main>;
 }

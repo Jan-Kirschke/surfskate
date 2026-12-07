@@ -1,0 +1,44 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set search_path=public,extensions;
+select plan(21);
+insert into auth.users(id,email,raw_user_meta_data) values
+('11111111-1111-4111-8111-111111111111','owner@example.invalid','{"nickname":"Owner"}'),
+('22222222-2222-4222-8222-222222222222','other@example.invalid','{"nickname":"Other"}');
+create function public.test_tour_payload(tid uuid, vis text) returns jsonb language sql as $$
+select jsonb_build_object('id',tid,'title','Concrete test','region','Köln','tour_type','carve','surface',4,'rain_safe','no','lit_night',true,'traffic','low','note','','tags','[]'::jsonb,'geometry','{"type":"MultiLineString","coordinates":[[[6.98,50.95],[6.981,50.95]]]}'::jsonb,'duration_s',60,'elevation','[]'::jsonb,'visibility',vis,'waypoints','[]'::jsonb);
+$$;
+set local role authenticated;
+set local request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';
+select lives_ok($$select public.publish_tour(public.test_tour_payload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','public'))$$,'owner publishes public tour');
+select lives_ok($$select public.publish_tour(public.test_tour_payload('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','link-only'))$$,'owner publishes link-only tour');
+select is((select count(*)::integer from public.tours),2,'owner reads both tours');
+select lives_ok($$select public.publish_tour(public.test_tour_payload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','public'))$$,'retry publication keeps its identifier');
+select is((select count(*)::integer from public.tours),2,'retry does not duplicate tours');
+reset role;
+update public.tour_share_links set token='cccccccc-cccc-4ccc-8ccc-cccccccccccc' where tour_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+insert into public.tour_waypoints(id,tour_id,kind,lat,lng,time,photo_path,position) values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','bank',50.95,6.98,1796680000000,'11111111-1111-4111-8111-111111111111/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.webp',0);
+insert into storage.objects(bucket_id,name) values('tour-photos','11111111-1111-4111-8111-111111111111/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.webp');
+select is((select public from storage.buckets where id='tour-photos'),false,'photo bucket is private');
+set local role anon;
+set local request.jwt.claim.sub='';
+select is((select count(*)::integer from public.tours),1,'anonymous catalogue excludes link-only');
+select is((select count(*)::integer from public.blocked_contributors),0,'public policy lookup cannot expose other users blocks');
+select is((select count(*)::integer from public.tour_waypoints),0,'anonymous cannot query link-only waypoints directly');
+select is((select count(*)::integer from storage.objects where bucket_id='tour-photos'),0,'anonymous cannot list link-only photos');
+select ok(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',null) is null,'ID alone does not grant access');
+select ok(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','dddddddd-dddd-4ddd-8ddd-dddddddddddd') is null,'wrong token does not grant access');
+select ok(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc') is not null,'valid bearer link grants access');
+select is(jsonb_array_length(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc')->'waypoints'),1,'valid token exposes only the authorized tour waypoints');
+select throws_ok($$select token from public.tour_share_links$$,'42501',null,'anonymous cannot enumerate tokens');
+set local role authenticated;
+set local request.jwt.claim.sub='22222222-2222-4222-8222-222222222222';
+select is((select count(*)::integer from public.tour_share_links),0,'other account cannot enumerate tokens');
+select throws_ok($$select public.publish_tour(public.test_tour_payload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','public'))$$,'42501','Not your tour','another account cannot overwrite a tour');
+insert into public.blocked_contributors(user_id,blocked_id) values(auth.uid(),'11111111-1111-4111-8111-111111111111');
+select lives_ok($$insert into public.blocked_contributors(user_id,blocked_id) values(auth.uid(),'11111111-1111-4111-8111-111111111111') on conflict do nothing$$,'repeated blocking is idempotent without update privileges');
+select is((select count(*)::integer from public.tours),0,'blocked contributor is excluded from listings');
+select ok(public.read_shared_tour('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') is null,'block is also applied to public direct links');
+select ok(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc') is null,'block is applied to bearer links');
+select * from finish();
+rollback;
