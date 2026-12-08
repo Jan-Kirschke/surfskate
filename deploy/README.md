@@ -29,11 +29,11 @@ rollspot://auth
 
 Web magic links return to the browser's current origin, where its PKCE verifier is stored; iOS uses the registered native callback. Do not replace the exact allowlist with a wildcard. The production URL will only work after the HTTPS website is actually deployed.
 
-The local static preview and connected login form were checked at `http://localhost:3000/` without sending any email. Actual sign-in and inbox delivery still require a user-assisted check in the same browser on this PC, not on the iPhone.
+The local static preview and connected login form were checked at `http://localhost:3000/` without the agent sending email. Jan subsequently confirmed successful Magic Link sign-in in the browser after the requested manual test. This is user-confirmed inbox delivery/browser authentication, not an independently inspected session or a native iOS login test.
 
 Custom SMTP is not configured. Supabase's default email service only accepts project-team addresses and has strict rate limits; do not treat it as community-ready delivery. Configure an existing approved SMTP provider, or obtain approval before adding any paid service. See the [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
 
-Five anonymous live API smoke checks passed: shops return HTTP 200 with five rows; the empty catalogue returns 200; an unknown tour returns 404; an invalid tour ID returns 400; account deletion without authentication returns 401. These checks do not establish authenticated publication, valid bearer-link access, signed photos, cross-account isolation or successful authorized deletion. Keep those and actual email delivery as separate acceptance checks. Revoke the temporary local management token after setup/tests if it is no longer needed; never move it to a `NEXT_PUBLIC_*` variable.
+Five anonymous live API smoke checks passed: shops return HTTP 200 with five rows; the empty catalogue returns 200; an unknown tour returns 404; an invalid tour ID returns 400; account deletion without authentication returns 401. These checks do not establish authenticated publication, valid bearer-link access, signed photos, cross-account isolation or successful authorized deletion. Keep those as separate acceptance checks; browser Magic Link delivery/sign-in has been confirmed by Jan, while production SMTP and native sign-in remain open. Revoke the temporary local management token after setup/tests if it is no longer needed; never move it to a `NEXT_PUBLIC_*` variable.
 
 ## GitHub variables
 
@@ -58,6 +58,8 @@ TestFlight environment:
 
 Create protected `production` and `testflight` environments and review required approvers. Private key material belongs only in encrypted GitHub Secrets or a local ignored signing directory. Do not use a public repository for certificate storage.
 
+Local release checks can read the ignored configuration explicitly with `node --env-file=.env.local scripts/prepare-release.mjs`; GitHub workflows inject their environment directly. Both configured public Supabase key variables are checked, including an unused fallback: publishable keys and legacy anon JWTs are allowed, server/management credentials are rejected. `APPLE_TEAM_ID` is not configured locally yet.
+
 ## Signing from Windows
 
 A Mac is not required locally. Generate a private key and CSR locally using OpenSSL, keep the private key outside source control, upload only the CSR to Apple Developer Certificates, and download the resulting Apple Distribution certificate. Export it with that same private key as password-protected PKCS#12. Then create/download the App Store provisioning profile for the explicit app identifier. We can do these steps together after account access is ready; never share your Apple ID password or 2FA code with the agent.
@@ -77,4 +79,4 @@ Verify HTTPS, auth emails, both tour visibility modes and private photos before 
 
 ## Outstanding release checks
 
-The workflows are preparation, not proof of a release. The live backend migration and function deployment are complete as recorded above; Auth URL verification is complete; email delivery and authenticated end-to-end access checks remain open. Keep SMTP delivery, website deployment, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.
+The workflows are preparation, not proof of a release. The live backend migration and function deployment are complete as recorded above; Auth URL verification and user-confirmed browser Magic Link delivery/sign-in are complete; production SMTP, native login and authenticated tour/photo end-to-end access checks remain open. Keep production SMTP delivery, website deployment, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.

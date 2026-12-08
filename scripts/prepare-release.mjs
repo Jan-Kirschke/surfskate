@@ -3,8 +3,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 const required=["NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SITE_URL","NEXT_PUBLIC_OPERATOR_NAME","NEXT_PUBLIC_OPERATOR_EMAIL","NEXT_PUBLIC_OPERATOR_ADDRESS","APPLE_TEAM_ID"];
 for(const name of required)assert.ok(process.env[name]?.trim(),`Missing release configuration: ${name}`);
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-assert.ok(key,"Missing public Supabase key");assert.ok(!key.startsWith("sb_secret_"),"Never embed a Supabase secret key");
-if(key.startsWith("eyJ")){const payload=JSON.parse(Buffer.from(key.split(".")[1],"base64url"));assert.equal(payload.role,"anon","Only the public anon key may be embedded")}
+assert.ok(key,"Missing public Supabase key");
+for(const name of ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY","NEXT_PUBLIC_SUPABASE_ANON_KEY"]){
+ const value=process.env[name];if(!value)continue;
+ assert.ok(value.startsWith("sb_publishable_")||value.startsWith("eyJ"),`${name} must contain a public publishable or anon key, never server credentials`);
+ if(value.startsWith("eyJ")){const payload=JSON.parse(Buffer.from(value.split(".")[1],"base64url"));assert.equal(payload.role,"anon","Only the public anon key may be embedded")}
+}
 assert.equal(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).protocol,"https:");
 assert.equal(process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/,""),"https://rollspot.jankirschke.de","Update the iOS associated domain before changing the release hostname");
 assert.match(process.env.APPLE_TEAM_ID,/^[A-Z0-9]{10}$/);

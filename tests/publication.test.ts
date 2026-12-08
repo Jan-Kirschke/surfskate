@@ -19,7 +19,15 @@ test("release preflight rejects missing config and server credentials, then writ
  const env={...baseEnv,NEXT_PUBLIC_SUPABASE_URL:"https://example.supabase.co",NEXT_PUBLIC_SITE_URL:"https://rollspot.jankirschke.de",NEXT_PUBLIC_OPERATOR_NAME:"Test Operator",NEXT_PUBLIC_OPERATOR_EMAIL:"test@example.invalid",NEXT_PUBLIC_OPERATOR_ADDRESS:"Teststraße 1, 12345 Teststadt",APPLE_TEAM_ID:"TEST123456",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_synthetic_test"};
  try{
   assert.notEqual(spawnSync(process.execPath,[script],{cwd:directory,env:baseEnv,encoding:"utf8"}).status,0);
-  assert.notEqual(spawnSync(process.execPath,[script],{cwd:directory,env:{...env,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"sb_secret_synthetic_test"},encoding:"utf8"}).status,0);
+  for(const key of ["sb_secret_synthetic_test","sbp_synthetic_management_token"]){
+   assert.notEqual(spawnSync(process.execPath,[script],{cwd:directory,env:{...env,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key},encoding:"utf8"}).status,0,"Reject server credentials in the primary public key");
+   assert.notEqual(spawnSync(process.execPath,[script],{cwd:directory,env:{...env,NEXT_PUBLIC_SUPABASE_ANON_KEY:key},encoding:"utf8"}).status,0,"Reject server credentials even in the unused public fallback");
+  }
+  for(const role of ["anon","service_role"]){
+   const legacyKey=`eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({role})).toString("base64url")}.synthetic_signature`;
+   const legacy=spawnSync(process.execPath,[script],{cwd:directory,env:{...env,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"",NEXT_PUBLIC_SUPABASE_ANON_KEY:legacyKey},encoding:"utf8"});
+   assert.equal(legacy.status===0,role==="anon","Only legacy anon JWTs may be embedded");
+  }
   const success=spawnSync(process.execPath,[script],{cwd:directory,env,encoding:"utf8"});assert.equal(success.status,0,success.stderr);
   const association=JSON.parse(readFileSync(path.join(directory,"public/.well-known/apple-app-site-association"),"utf8"));
   assert.equal(association.applinks.details[0].appID,"TEST123456.de.jankirschke.rollspot");
