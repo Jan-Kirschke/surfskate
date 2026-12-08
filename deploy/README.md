@@ -54,11 +54,13 @@ TestFlight environment:
 - `OPERATOR_ADDRESS`
 - `APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`
 - `APPLE_PROVISIONING_PROFILE_BASE64` (App Store distribution, matching bundle ID, Team ID and associated-domains entitlement)
-- `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_PRIVATE_KEY_BASE64` (App Store Connect API key with sufficient app-management rights)
+- `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_PRIVATE_KEY_BASE64` (App Store Connect team API key; Developer is sufficient for the upload-only workflow)
 
-Create protected `production` and `testflight` environments and review required approvers. Private key material belongs only in encrypted GitHub Secrets or a local ignored signing directory. Do not use a public repository for certificate storage.
+The `testflight` environment is configured and read back: only the `main` branch is allowed, and `Jan-Kirschke` is the required reviewer. Own-run review is allowed for this single-maintainer setup; this is a manual gate, not independent four-eyes review. Jan set the seven secrets himself; all seven names and update timestamps were verified. Secret values cannot be read back and are not claimed verified. Keep subsequent secret changes manual unless Jan explicitly authorizes otherwise; the agent must not overwrite or rotate them.
 
-Local release checks can read the ignored configuration explicitly with `node --env-file=.env.local scripts/prepare-release.mjs`; GitHub workflows inject their environment directly. Both configured public Supabase key variables are checked, including an unused fallback: publishable keys and legacy anon JWTs are allowed, server/management credentials are rejected. `APPLE_TEAM_ID` is now present with the expected format; the local release preflight passed and generated the Git-ignored association file. This does not independently verify Apple membership or deploy the association file. The four public build variables listed above have also been configured and read back in GitHub; no signing secrets have been uploaded.
+The `production` environment and hosting access are still pending. Private key material belongs only in encrypted GitHub Secrets or a local ignored signing directory. Do not use a public repository for certificate storage.
+
+Local release checks can read the ignored configuration explicitly with `node --env-file=.env.local scripts/prepare-release.mjs`; GitHub workflows inject their environment directly. Both configured public Supabase key variables are checked, including an unused fallback: publishable keys and legacy anon JWTs are allowed, server/management credentials are rejected. `APPLE_TEAM_ID` is now present with the expected format; the local release preflight passed and generated the Git-ignored association file. This does not independently verify Apple membership or deploy the association file. The four public build variables listed above have also been configured and read back in GitHub. All seven required secret names are now present in the protected `testflight` environment after Jan's manual setup; actual macOS import/signing and upload remain untested.
 
 ## Signing from Windows
 
@@ -69,6 +71,8 @@ A Mac is not required locally. A new RSA-2048 signing key and CSR have been prep
 - `.signing/rollspot-distribution.csr`: public certificate request; its self-signature and match to the local key were checked.
 - `.signing/distribution.cer`: issued Apple Distribution certificate, saved under Apple's default download name.
 - `.signing/rollspot-distribution.p12`: password-protected signing bundle with the matching key, leaf certificate and WWDR intermediate; AES-256/SHA-256, 200,000 iterations. Certificate and private-key readback were verified without printing either secret.
+- `.signing/RollSpot_App_Store.mobileprovision`: original Apple download name retained; App Store/TestFlight profile matching the team, exact bundle ID, distribution certificate and Associated Domains allowlist, valid through 2027-12-08.
+- `.signing/AuthKey_<KEY_ID>.p8`: private App Store Connect team API key; ES256/P-256 format and signing self-check passed, and authentication was verified by a read-only app lookup.
 
 All signing files are Git-ignored. Existing key material was not overwritten. Keep the key and password together securely; do not delete or regenerate them after requesting a certificate.
 
@@ -76,9 +80,13 @@ Local certificate checks passed for Distribution type/code-signing usage, config
 
 For Windows/OpenSSL exports, keep password input and output sources distinct (input file and child-process environment); using the same single-line password file twice makes OpenSSL try to read a nonexistent second line. Never put the password itself in command-line arguments.
 
-Jan confirmed registration of the explicit **`de.jankirschke.rollspot`** App ID after the requested Associated Domains setup. This is a user report; the capability will be checked against the signed provisioning profile.
+The signed profile confirms the exact **`de.jankirschke.rollspot`** App ID, team and distribution certificate. Its property-list checks passed for current validity, non-debug App Store/TestFlight type, no device restrictions and an Associated Domains allowlist compatible with the configured app entitlement. Apple's `Platform` list includes iOS/xrOS/visionOS, and Associated Domains is the string `*`; neither requires a new profile. Twelve invalid-content checks and tampered-signature controls were rejected.
 
-Next, open [Apple Developer Profiles](https://developer.apple.com/account/resources/profiles/list), add a Distribution **App Store Connect** profile (also correct for TestFlight; not Development or Ad Hoc), choose this App ID and the newly issued Apple Distribution certificate (expires 2027-12-08), name it `RollSpot App Store`, generate and save it as `.signing/rollspot.mobileprovision`. Its team, exact App ID, certificate, expiration, App Store type and Associated Domains entitlement must be checked before using it. App Store Connect app/API credentials are also still required. Do not revoke an existing certificate to free a slot without checking its users first. Apple login and license acceptance stay with Jan; never share an Apple password or 2FA code. Signing secrets are still local; no signed archive or TestFlight upload has been made.
+Both CMS layers were cryptographically checked with their distinct Apple trust chains: the outer profile uses Apple Root CA and `Apple iPhone OS Provisioning Profile Signing`; the nested DER profile uses Apple Root CA - G3, Apple System Integration CA 4 and `WWDR Provisioning Profile Signing`. The G3 root was matched byte-for-byte to Apple's official HTTPS PKI download, not trusted merely because it was embedded. Native Apple DER-policy validation and revocation checking still require the macOS/device gates.
+
+The App Store Connect record and team key were verified with HTTP 200 on a read-only lookup: bundle ID `de.jankirschke.rollspot`, name `RollSpot`, primary locale `de-DE`, SKU `rollspot-ios`. For scoped diagnostic JWTs, include the request's filter/fields query in `scope`; using only `GET /v1/apps` produced 403 and was fixed without changing the key's role. No API credentials, JWTs or private key contents were printed.
+
+Next, review the feature branch through a pull request before merging to `main`. Start the manual TestFlight workflow only after Jan authorizes the release attempt, then let him approve the protected environment himself. Keep the first installation/internal acceptance separate from inviting outside testers or a public launch. No signed archive or TestFlight upload has been made. Do not revoke existing certificates without checking their users. Apple login and license acceptance stay with Jan; never share an Apple password or 2FA code.
 
 The release workflow verifies the profile's application identifier and imports the certificate into an ephemeral macOS keychain. Its App Store Connect API key is used only for upload. Start a new workflow run to obtain a new build number; rerunning a job after a successful upload can reuse a rejected duplicate number.
 
