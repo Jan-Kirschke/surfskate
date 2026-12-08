@@ -58,11 +58,21 @@ TestFlight environment:
 
 Create protected `production` and `testflight` environments and review required approvers. Private key material belongs only in encrypted GitHub Secrets or a local ignored signing directory. Do not use a public repository for certificate storage.
 
-Local release checks can read the ignored configuration explicitly with `node --env-file=.env.local scripts/prepare-release.mjs`; GitHub workflows inject their environment directly. Both configured public Supabase key variables are checked, including an unused fallback: publishable keys and legacy anon JWTs are allowed, server/management credentials are rejected. `APPLE_TEAM_ID` is not configured locally yet.
+Local release checks can read the ignored configuration explicitly with `node --env-file=.env.local scripts/prepare-release.mjs`; GitHub workflows inject their environment directly. Both configured public Supabase key variables are checked, including an unused fallback: publishable keys and legacy anon JWTs are allowed, server/management credentials are rejected. `APPLE_TEAM_ID` is now present with the expected format; the local release preflight passed and generated the Git-ignored association file. This does not independently verify Apple membership or deploy the association file. The four public build variables listed above have also been configured and read back in GitHub; no signing secrets have been uploaded.
 
 ## Signing from Windows
 
-A Mac is not required locally. Generate a private key and CSR locally using OpenSSL, keep the private key outside source control, upload only the CSR to Apple Developer Certificates, and download the resulting Apple Distribution certificate. Export it with that same private key as password-protected PKCS#12. Then create/download the App Store provisioning profile for the explicit app identifier. We can do these steps together after account access is ready; never share your Apple ID password or 2FA code with the agent.
+A Mac is not required locally. A new RSA-2048 signing key and CSR have been prepared and verified locally:
+
+- `.signing/rollspot-distribution.key`: encrypted private key; never upload or share it.
+- `.signing/signing-password.txt`: local password; confidential and needed to unlock the key.
+- `.signing/rollspot-distribution.csr`: public certificate request; its self-signature and match to the local key were checked.
+
+All three files are Git-ignored. Existing key material was not overwritten. Keep the key and password together securely; do not delete or regenerate them after requesting a certificate.
+
+Next, open [Apple Developer Certificates](https://developer.apple.com/account/resources/certificates/list), add an **Apple Distribution** certificate, upload only `rollspot-distribution.csr`, and download the resulting certificate to `.signing/apple-distribution.cer`. Do not revoke an existing certificate to free a slot without checking its users first. Apple account login and any license acceptance stay with Jan; never share an Apple password or 2FA code.
+
+After the certificate is downloaded, verify that it matches the local key and configured Team ID, then export a password-protected PKCS#12 using that same key. The explicit `de.jankirschke.rollspot` App ID with Associated Domains, its App Store distribution profile and App Store Connect API credentials are still required. No signed archive or TestFlight upload has been made.
 
 The release workflow verifies the profile's application identifier and imports the certificate into an ephemeral macOS keychain. Its App Store Connect API key is used only for upload. Start a new workflow run to obtain a new build number; rerunning a job after a successful upload can reuse a rejected duplicate number.
 
