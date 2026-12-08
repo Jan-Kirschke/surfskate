@@ -5,6 +5,7 @@ import type { Tour } from "./types.ts";
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rollspot.jankirschke.de").replace(/\/$/, "");
 export const isNative = () => Capacitor.getPlatform() === "ios";
+export const authRedirectUrl = () => isNative() ? "rollspot://auth" : window.location.origin + "/";
 
 export function newId(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();

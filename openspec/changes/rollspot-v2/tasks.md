@@ -5,10 +5,12 @@
 - [x] 1.2 Record scope, architecture and capability contracts; verify strict OpenSpec validation.
 
 ## Verification status
-Shell permission was restored and obsolete spot components were removed. The current web implementation passes unit tests, typecheck, production export and mobile browser tests with simulated GPS. Supabase live credentials are not configured. Nothing has been deployed; cloud/native and real-device checks remain separate gates.
+The web implementation passes 14 unit tests (including web/native auth redirect regressions), typecheck and production export. The latest mobile browser run passed 6/6 scenarios with simulated GPS; earlier repeated runs passed 18/18. GitHub CI passed web, database, Edge Functions and the unsigned iOS simulator build, including the native short-write recovery regression.
+
+The connected Supabase cloud project now has migration `20261207000000` applied and registered, both Edge Functions active, five retained shops, no tours, and the verified private WebP/2 MB photo bucket. Auth URL updates were refused with HTTP 403; the Dashboard configuration is documented in `deploy/README.md`. Custom SMTP is absent. Live API/security smoke tests await execution approval. No website deployment, signed iOS build, TestFlight installation or real-device acceptance has occurred.
 
 ## 2. Domain and persistence
-- [x] 2.1 Implement tested GPS lifecycle, quality filters, segment simplification and GPX/GeoJSON export; run unit tests (12/12 passed).
+- [x] 2.1 Implement tested GPS lifecycle, quality filters, segment simplification and GPX/GeoJSON export; run unit tests (14/14 passed).
 - [ ] 2.2 Implement durable browser recording and recoverable publication; verify storage failure and retry tests.
 - [ ] 2.3 Add ownership/visibility SQL, private photos, moderation and account deletion; run database/security checks.
 
@@ -18,7 +20,7 @@ Shell permission was restored and obsolete spot components were removed. The cur
 - [ ] 3.3 Fix build/type/runtime issues, auth callbacks and offline shell; run tests, typecheck, audit and export.
 
 ## 4. Native iOS and delivery
-- [ ] 4.1 Add Capacitor shell, native durable tracking, permissions, safe areas and deep links; verify unsigned simulator CI build.
+- [x] 4.1 Add Capacitor shell, native durable tracking, permissions, safe areas and deep links; verify unsigned simulator CI build (GitHub CI passed; signing and physical-device behavior are separate gates).
 - [ ] 4.2 Add secure CI/TestFlight and static Hetzner deployment configuration; validate workflows and release checks.
 - [ ] 4.3 Configure live Supabase project, redirects, email delivery and private storage; verify owner/public/link-only access end to end.
 - [ ] 4.4 Obtain full operator address and configure HTTPS/domain; verify legal pages and web deployment.

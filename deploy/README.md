@@ -10,6 +10,29 @@ No additional server or paid plan is required without Jan's separate approval. F
 4. Hetzner host access via a restricted deployment user and a pinned SSH host key. Confirm who manages DNS for `jankirschke.de`. Never send private credentials through chat.
 5. Configure a production SMTP provider in Supabase Auth; default Supabase email is not enough for unrestricted community sign-in.
 
+## Supabase setup status
+
+The additive migration `20261207000000_rollspot_v2.sql` has been applied to the connected cloud project and registered in migration history. Both `tour-access` and `account-actions` are deployed and active. Verified directly in the database: five shops, no invented tours, and a private `tour-photos` bucket restricted to 2 MB WebP files. Legacy spot data is not deleted. This backend setup does not deploy the website or publish an iOS build.
+
+Updating Auth URLs through the Management API was refused with HTTP 403 for the current scoped token. Leave its permissions restricted and finish this step in **Supabase Dashboard → Authentication → URL Configuration**:
+
+**Site URL:** `https://rollspot.jankirschke.de`
+
+**Redirect URLs** (one entry each):
+
+```text
+https://rollspot.jankirschke.de/
+http://localhost:3000/
+http://127.0.0.1:3000/
+rollspot://auth
+```
+
+Web magic links return to the browser's current origin, where its PKCE verifier is stored; iOS uses the registered native callback. Do not replace the exact allowlist with a wildcard. The production URL will only work after the HTTPS website is actually deployed.
+
+Custom SMTP is not configured. Supabase's default email service only accepts project-team addresses and has strict rate limits; do not treat it as community-ready delivery. Configure an existing approved SMTP provider, or obtain approval before adding any paid service. See the [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
+
+Live API/security smoke tests are still pending execution approval. Do not infer their success from the migration or deployment responses. Keep actual email delivery, publication, signed photos, cross-account isolation and deletion as separate acceptance checks. Revoke the temporary local management token after setup/tests if it is no longer needed; never move it to a `NEXT_PUBLIC_*` variable.
+
 ## GitHub variables
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -52,4 +75,4 @@ Verify HTTPS, auth emails, both tour visibility modes and private photos before 
 
 ## Outstanding release checks
 
-The workflows are preparation, not proof of deployment. Keep live migration, SMTP delivery, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.
+The workflows are preparation, not proof of a release. The live backend migration and function deployment are complete as recorded above; Auth URLs and live access checks remain open. Keep SMTP delivery, website deployment, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.

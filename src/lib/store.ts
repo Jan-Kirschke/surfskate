@@ -2,7 +2,7 @@ import { App } from "@capacitor/app";
 import { getSupabaseClient } from "./supabase";
 import { SEED_SHOPS } from "./seed-cologne";
 import { localRead, localValues, localWrite } from "./local-db";
-import { SITE_URL, isNative } from "./platform";
+import { SITE_URL, isNative, authRedirectUrl } from "./platform";
 import { validateTour } from "./tracking";
 import type { Bounds, Shop, Tour, UserSession, Waypoint } from "./types";
 
@@ -17,7 +17,7 @@ export async function getSession(): Promise<UserSession | null> {
 export async function signInMagicLink(email: string, nickname: string): Promise<void> {
   const client = getSupabaseClient();
   if (!client) throw new Error("Connect a Supabase project before signing in. You can still record and save locally.");
-  const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: isNative() ? "rollspot://auth" : SITE_URL, data: { nickname: nickname.trim().slice(0, 24) || "Rider" } } });
+  const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: authRedirectUrl(), data: { nickname: nickname.trim().slice(0, 24) || "Rider" } } });
   if (error) throw error;
 }
 export async function signOut(): Promise<void> {

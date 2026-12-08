@@ -14,7 +14,7 @@ major_version = 17
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000", "https://rollspot.jankirschke.de", "rollspot://auth"]
+additional_redirect_urls = ["http://localhost:3000/", "http://127.0.0.1:3000/", "https://rollspot.jankirschke.de/", "rollspot://auth"]
 enable_signup = true
 
 [auth.email]
