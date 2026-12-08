@@ -14,7 +14,7 @@ No additional server or paid plan is required without Jan's separate approval. F
 
 The additive migration `20261207000000_rollspot_v2.sql` has been applied to the connected cloud project and registered in migration history. Both `tour-access` and `account-actions` are deployed and active. Verified directly in the database: five shops, no invented tours, and a private `tour-photos` bucket restricted to 2 MB WebP files. Legacy spot data is not deleted. This backend setup does not deploy the website or publish an iOS build.
 
-Updating Auth URLs through the Management API was refused with HTTP 403 for the current scoped token. Leave its permissions restricted and finish this step in **Supabase Dashboard → Authentication → URL Configuration**:
+Auth URLs were configured manually in **Supabase Dashboard → Authentication → URL Configuration** and verified through the Management API. The earlier write request returned HTTP 403; token permissions were not broadened. The production URL matches after normalizing its optional trailing slash, and both local callbacks and the native iOS callback are present:
 
 **Site URL:** `https://rollspot.jankirschke.de`
 
@@ -28,6 +28,8 @@ rollspot://auth
 ```
 
 Web magic links return to the browser's current origin, where its PKCE verifier is stored; iOS uses the registered native callback. Do not replace the exact allowlist with a wildcard. The production URL will only work after the HTTPS website is actually deployed.
+
+The local static preview and connected login form were checked at `http://localhost:3000/` without sending any email. Actual sign-in and inbox delivery still require a user-assisted check in the same browser on this PC, not on the iPhone.
 
 Custom SMTP is not configured. Supabase's default email service only accepts project-team addresses and has strict rate limits; do not treat it as community-ready delivery. Configure an existing approved SMTP provider, or obtain approval before adding any paid service. See the [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
 
@@ -75,4 +77,4 @@ Verify HTTPS, auth emails, both tour visibility modes and private photos before 
 
 ## Outstanding release checks
 
-The workflows are preparation, not proof of a release. The live backend migration and function deployment are complete as recorded above; Auth URLs and authenticated end-to-end access checks remain open. Keep SMTP delivery, website deployment, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.
+The workflows are preparation, not proof of a release. The live backend migration and function deployment are complete as recorded above; Auth URL verification is complete; email delivery and authenticated end-to-end access checks remain open. Keep SMTP delivery, website deployment, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.
