@@ -31,7 +31,7 @@ Web magic links return to the browser's current origin, where its PKCE verifier 
 
 Custom SMTP is not configured. Supabase's default email service only accepts project-team addresses and has strict rate limits; do not treat it as community-ready delivery. Configure an existing approved SMTP provider, or obtain approval before adding any paid service. See the [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
 
-Live API/security smoke tests are still pending execution approval. Do not infer their success from the migration or deployment responses. Keep actual email delivery, publication, signed photos, cross-account isolation and deletion as separate acceptance checks. Revoke the temporary local management token after setup/tests if it is no longer needed; never move it to a `NEXT_PUBLIC_*` variable.
+Five anonymous live API smoke checks passed: shops return HTTP 200 with five rows; the empty catalogue returns 200; an unknown tour returns 404; an invalid tour ID returns 400; account deletion without authentication returns 401. These checks do not establish authenticated publication, valid bearer-link access, signed photos, cross-account isolation or successful authorized deletion. Keep those and actual email delivery as separate acceptance checks. Revoke the temporary local management token after setup/tests if it is no longer needed; never move it to a `NEXT_PUBLIC_*` variable.
 
 ## GitHub variables
 
@@ -75,4 +75,4 @@ Verify HTTPS, auth emails, both tour visibility modes and private photos before 
 
 ## Outstanding release checks
 
-The workflows are preparation, not proof of a release. The live backend migration and function deployment are complete as recorded above; Auth URLs and live access checks remain open. Keep SMTP delivery, website deployment, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.
+The workflows are preparation, not proof of a release. The live backend migration and function deployment are complete as recorded above; Auth URLs and authenticated end-to-end access checks remain open. Keep SMTP delivery, website deployment, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.
