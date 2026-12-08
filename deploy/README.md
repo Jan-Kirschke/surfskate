@@ -67,12 +67,16 @@ A Mac is not required locally. A new RSA-2048 signing key and CSR have been prep
 - `.signing/rollspot-distribution.key`: encrypted private key; never upload or share it.
 - `.signing/signing-password.txt`: local password; confidential and needed to unlock the key.
 - `.signing/rollspot-distribution.csr`: public certificate request; its self-signature and match to the local key were checked.
+- `.signing/distribution.cer`: issued Apple Distribution certificate, saved under Apple's default download name.
+- `.signing/rollspot-distribution.p12`: password-protected signing bundle with the matching key, leaf certificate and WWDR intermediate; AES-256/SHA-256, 200,000 iterations. Certificate and private-key readback were verified without printing either secret.
 
-All three files are Git-ignored. Existing key material was not overwritten. Keep the key and password together securely; do not delete or regenerate them after requesting a certificate.
+All signing files are Git-ignored. Existing key material was not overwritten. Keep the key and password together securely; do not delete or regenerate them after requesting a certificate.
 
-Next, open [Apple Developer Certificates](https://developer.apple.com/account/resources/certificates/list), add an **Apple Distribution** certificate, upload only `rollspot-distribution.csr`, and download the resulting certificate to `.signing/apple-distribution.cer`. Do not revoke an existing certificate to free a slot without checking its users first. Apple account login and any license acceptance stay with Jan; never share an Apple password or 2FA code.
+Local certificate checks passed for Distribution type/code-signing usage, configured Team ID, key match, validity through 2027-12-08, and chain signatures/dates against Apple WWDR G3 and Apple Root CA downloaded from Apple's official HTTPS PKI endpoints. The expected Apple distribution marker OIDs are present. Generic OpenSSL policy verification reports error 34 for Apple's proprietary critical extensions; that check is not marked passed, and no blanket critical-extension or TLS-verification bypass was applied. macOS Keychain import, Apple trust/revocation checks and actual code signing remain unverified.
 
-After the certificate is downloaded, verify that it matches the local key and configured Team ID, then export a password-protected PKCS#12 using that same key. The explicit `de.jankirschke.rollspot` App ID with Associated Domains, its App Store distribution profile and App Store Connect API credentials are still required. No signed archive or TestFlight upload has been made.
+For Windows/OpenSSL exports, keep password input and output sources distinct (input file and child-process environment); using the same single-line password file twice makes OpenSSL try to read a nonexistent second line. Never put the password itself in command-line arguments.
+
+Next, register or verify the explicit **`de.jankirschke.rollspot`** App ID in [Apple Developer Identifiers](https://developer.apple.com/account/resources/identifiers/list) with **Associated Domains** enabled, then create its App Store distribution provisioning profile. App Store Connect app/API credentials are also still required. Do not revoke an existing certificate to free a slot without checking its users first. Apple login and license acceptance stay with Jan; never share an Apple password or 2FA code. Signing secrets are still local; no signed archive or TestFlight upload has been made.
 
 The release workflow verifies the profile's application identifier and imports the certificate into an ephemeral macOS keychain. Its App Store Connect API key is used only for upload. Start a new workflow run to obtain a new build number; rerunning a job after a successful upload can reuse a rejected duplicate number.
 
