@@ -1,57 +1,73 @@
-export type SpotType = "flatground" | "bank" | "pumptrack" | "skatepark";
-
-export type AccessType = "public" | "parking_tolerance" | "skatepark";
-
 export type Lang = "de" | "en";
-
-export interface Spot {
+export type TourType = "cruise" | "carve" | "bank-run" | "pumptrack";
+export type WaypointKind = "bank" | "transition" | "smooth" | "hazard" | "covered";
+export type Visibility = "public" | "link-only";
+export interface Coordinate { lat: number; lng: number }
+export interface Fix extends Coordinate {
+  time: number;
+  accuracy: number;
+  altitude: number | null;
+  altitudeAccuracy: number | null;
+  segment: number;
+}
+export interface Waypoint extends Coordinate {
   id: string;
-  name: string;
-  lat: number;
-  lng: number;
-  spotType: SpotType;
-  accessType: AccessType;
-  surfaceAvg: number; // 1..5
-  ratingCount: number;
-  rainSafe: boolean;
-  litNight: boolean;
+  kind: WaypointKind;
+  time: number;
+  photo_path?: string;
+  photo_url?: string;
+  photo?: string;
+}
+export interface Recording {
+  id: string;
+  status: "recording" | "paused" | "stopped";
+  started_at: number;
+  elapsed_ms: number;
+  resumed_at: number | null;
+  segment: number;
+  fixes: Fix[];
+  waypoints: Waypoint[];
+}
+export interface RouteGeometry { type: "MultiLineString"; coordinates: number[][][] }
+export interface Tour {
+  id: string;
+  owner_id: string;
+  title: string;
+  region: string;
+  tour_type: TourType;
+  surface: number;
+  rain_safe: "no" | "partial" | "yes";
+  lit_night: boolean;
+  traffic: "low" | "medium" | "high";
   note: string;
-  photoUrls: string[];
-  authorNickname: string;
-  createdAt: string;
+  tags: string[];
+  geometry: RouteGeometry;
+  distance_m: number;
+  duration_s: number;
+  elevation: number[];
+  waypoints: Waypoint[];
+  author_nickname: string;
+  visibility: Visibility;
+  created_at: string;
+  local?: boolean;
+  share_token?: string;
 }
-
-export interface SpotRating {
-  id: string;
-  spotId: string;
-  authorNickname: string;
-  surfaceScore: number; // 1..5
-  statusNote: string;
-  createdAt: string;
-}
-
-export interface Shop {
+export interface Shop extends Coordinate {
   id: string;
   name: string;
-  lat: number;
-  lng: number;
   address: string;
   url: string;
   brands: string[];
   demoAvailable: boolean;
   isPartner: boolean;
 }
-
-export interface SpotFilters {
-  spotType: SpotType | "all";
-  minSurface: number; // 1..5
-  rainSafeOnly: boolean;
-  showShops: boolean;
+export interface TourFilters {
   query: string;
+  type: TourType | "all";
+  smooth: boolean;
+  covered: boolean;
+  lit: boolean;
+  shops: boolean;
 }
-
-export interface UserSession {
-  id: string;
-  nickname: string;
-  mode: "supabase" | "demo";
-}
+export interface Bounds { west: number; south: number; east: number; north: number }
+export interface UserSession { id: string; nickname: string }

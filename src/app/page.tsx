@@ -1,269 +1,92 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { RotateCcw, WifiOff } from "lucide-react";
-import { AddSpotSheet } from "@/components/AddSpotSheet";
-import { AuthModal } from "@/components/AuthModal";
-import { FilterBar } from "@/components/FilterBar";
-import { SpotListDrawer } from "@/components/SpotListDrawer";
-import { SpotSheet } from "@/components/SpotSheet";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { Search, SlidersHorizontal, Menu, LocateFixed, X, Navigation, ExternalLink } from "lucide-react";
 import { SurfskateMap } from "@/components/SurfskateMap";
-import { filterShops, filterSpots } from "@/lib/geo";
-import { detectBrowserLang, t } from "@/lib/i18n";
-import { COLOGNE_CENTER, SEED_SHOPS, SEED_SPOTS } from "@/lib/seed-cologne";
-import { fetchSpotsAndShops, getSession, signOut } from "@/lib/store";
-import type { Lang, Shop, Spot, SpotFilters, UserSession } from "@/lib/types";
+import { BottomList } from "@/components/BottomList";
+import { Sheet } from "@/components/Sheet";
+import { AuthModal } from "@/components/AuthModal";
+import { RecordingPanel } from "@/components/RecordingPanel";
+import { PublishSheet } from "@/components/PublishSheet";
+import { TourReport } from "@/components/TourReport";
+import { PhotoLightbox } from "@/components/PhotoLightbox";
+import { filterTours } from "@/lib/geo";
+import { detectBrowserLang, t, typeLabels, waypointLabels } from "@/lib/i18n";
+import { fetchCatalogue, getSession, watchAuth, watchAppLinks, signOut, saveTour, readTour, deleteTour, deleteAccount, reportTour, blockContributor } from "@/lib/store";
+import { subscribeRecording, controlRecording, locate, followPosition } from "@/lib/recorder";
+import { isNative, buildMapsUrl, openExternal } from "@/lib/platform";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { SEED_SHOPS } from "@/lib/seed-cologne";
+import type { Bounds, Coordinate, Lang, Recording, Shop, Tour, TourFilters, UserSession, Waypoint } from "@/lib/types";
 
-const DEFAULT_FILTERS: SpotFilters = {
-  spotType: "all",
-  minSurface: 1,
-  rainSafeOnly: false,
-  showShops: true,
-  query: "",
-};
-
-export default function HomePage() {
-  const [lang, setLang] = useState<Lang>("de");
-  const [spots, setSpots] = useState<Spot[]>(SEED_SPOTS);
-  const [shops, setShops] = useState<Shop[]>(SEED_SHOPS);
-  const [fromCache, setFromCache] = useState(false);
-  const [user, setUser] = useState<UserSession | null>(null);
-  const [filters, setFilters] = useState<SpotFilters>(DEFAULT_FILTERS);
-  const [viewMode, setViewMode] = useState<"map" | "list">("map");
-
-  const [selectedSpot, setSelectedSpot] = useState<Spot | null>(null);
-  const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
-  const [placingMode, setPlacingMode] = useState(false);
-  const [draftCoords, setDraftCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(
-    null
-  );
-  const [flyToCoords, setFlyToCoords] = useState<{
-    lat: number;
-    lng: number;
-    zoom?: number;
-  } | null>(null);
-  const [authOpen, setAuthOpen] = useState(false);
-
-  useEffect(() => {
-    setLang(detectBrowserLang());
-
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
-    getSession().then(setUser).catch(() => setUser(null));
-    fetchSpotsAndShops()
-      .then((res) => {
-        setSpots(res.spots);
-        setShops(res.shops);
-        setFromCache(res.fromCache);
-
-        const spotParam = new URLSearchParams(window.location.search).get("spot");
-        if (spotParam) {
-          const found = res.spots.find((s) => s.id === spotParam);
-          if (found) setSelectedSpot(found);
-        }
-      })
-      .catch(() => {
-        setFromCache(true);
-      });
-  }, []);
-
-  // Sync ?spot=<id> in URL for sharing without full navigation
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (selectedSpot) {
-      url.searchParams.set("spot", selectedSpot.id);
-    } else {
-      url.searchParams.delete("spot");
-    }
-    window.history.replaceState(null, "", url.toString());
-  }, [selectedSpot]);
-
-  const visibleSpots = useMemo(() => filterSpots(spots, filters), [spots, filters]);
-  const visibleShops = useMemo(
-    () => filterShops(shops, filters.query),
-    [shops, filters.query]
-  );
-
-  const handleSelectSpot = useCallback((spot: Spot) => {
-    setSelectedShop(null);
-    setPlacingMode(false);
-    setDraftCoords(null);
-    setSelectedSpot(spot);
-  }, []);
-
-  const handleSelectShop = useCallback((shop: Shop) => {
-    setSelectedSpot(null);
-    setPlacingMode(false);
-    setDraftCoords(null);
-    setSelectedShop(shop);
-  }, []);
-
-  function handleLocate(forDraft = false) {
-    if (!navigator.geolocation) {
-      setFlyToCoords({ ...COLOGNE_CENTER });
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setUserLocation(coords);
-        setFlyToCoords({ ...coords, zoom: 14 });
-        if (forDraft) {
-          setPlacingMode(false);
-          setDraftCoords(coords);
-        }
-      },
-      () => setFlyToCoords({ ...COLOGNE_CENTER }),
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
-  }
-
-  function handleStartAddSpot() {
-    setViewMode("map");
-    setSelectedSpot(null);
-    setSelectedShop(null);
-    setDraftCoords(null);
-    setPlacingMode(true);
-  }
-
-  const copy = t(lang);
-  const origin = userLocation ?? { lat: COLOGNE_CENTER.lat, lng: COLOGNE_CENTER.lng };
-
-  return (
-    <main className="relative h-[100dvh] w-full overflow-hidden bg-slate-950">
-      <FilterBar
-        lang={lang}
-        filters={filters}
-        user={user}
-        placingMode={placingMode}
-        viewMode={viewMode}
-        onChangeViewMode={setViewMode}
-        onChangeLang={setLang}
-        onChangeFilters={setFilters}
-        onLocate={() => handleLocate(false)}
-        onStartAddSpot={handleStartAddSpot}
-        onCancelPlacing={() => {
-          setPlacingMode(false);
-          setDraftCoords(null);
-        }}
-        onOpenAuth={() => setAuthOpen(true)}
-        onSignOut={async () => {
-          await signOut();
-          setUser(null);
-        }}
-      />
-
-      <SurfskateMap
-        lang={lang}
-        spots={visibleSpots}
-        shops={visibleShops}
-        showShops={filters.showShops}
-        selectedSpotId={selectedSpot?.id ?? null}
-        selectedShopId={selectedShop?.id ?? null}
-        userLocation={userLocation}
-        placingMode={placingMode}
-        flyToCoords={flyToCoords}
-        onSelectSpot={handleSelectSpot}
-        onSelectShop={handleSelectShop}
-        onConfirmCrosshair={(coords) => {
-          setPlacingMode(false);
-          setDraftCoords(coords);
-        }}
-        onUseGpsForPin={() => handleLocate(true)}
-      />
-
-      {viewMode === "list" && (
-        <SpotListDrawer
-          lang={lang}
-          spots={visibleSpots}
-          shops={visibleShops}
-          showShops={filters.showShops}
-          origin={origin}
-          onSelectSpot={(spot) => {
-            setViewMode("map");
-            handleSelectSpot(spot);
-          }}
-          onSelectShop={(shop) => {
-            setViewMode("map");
-            handleSelectShop(shop);
-          }}
-        />
-      )}
-
-      {fromCache && (
-        <div className="pointer-events-none fixed inset-x-0 top-36 z-20 flex justify-center px-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-slate-900/95 px-3 py-1 text-[11px] text-amber-200 shadow">
-            <WifiOff className="h-3 w-3" />
-            {copy.offlineBanner}
-          </span>
-        </div>
-      )}
-
-      {viewMode === "map" && !placingMode && visibleSpots.length === 0 && (
-        <div className="fixed inset-x-0 bottom-12 z-20 flex justify-center px-4">
-          <button
-            type="button"
-            onClick={() => setFilters(DEFAULT_FILTERS)}
-            className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 px-4 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur hover:bg-slate-800"
-          >
-            <span>{copy.noMatchingSpots}</span>
-            <span className="inline-flex items-center gap-1 text-sky-400">
-              <RotateCcw className="h-3.5 w-3.5" />
-              {copy.resetFilters}
-            </span>
-          </button>
-        </div>
-      )}
-
-      <SpotSheet
-        lang={lang}
-        spot={selectedSpot}
-        shop={selectedShop}
-        user={user}
-        onClose={() => {
-          setSelectedSpot(null);
-          setSelectedShop(null);
-        }}
-        onRequireAuth={() => setAuthOpen(true)}
-        onSpotUpdated={(updated) => {
-          setSpots((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-          setSelectedSpot(updated);
-        }}
-      />
-
-      {draftCoords && (
-        <AddSpotSheet
-          lang={lang}
-          coords={draftCoords}
-          existingSpots={spots}
-          user={user}
-          onClose={() => setDraftCoords(null)}
-          onRequireAuth={() => setAuthOpen(true)}
-          onUpdateCoords={setDraftCoords}
-          onSelectExisting={(spot) => {
-            setDraftCoords(null);
-            setSelectedSpot(spot);
-            setFlyToCoords({ lat: spot.lat, lng: spot.lng, zoom: 15 });
-          }}
-          onCreated={(created) => {
-            setSpots((prev) => [created, ...prev]);
-            setDraftCoords(null);
-            setSelectedSpot(created);
-          }}
-        />
-      )}
-
-      {authOpen && (
-        <AuthModal
-          lang={lang}
-          onClose={() => setAuthOpen(false)}
-          onSignedIn={setUser}
-        />
-      )}
-    </main>
-  );
+const defaults: TourFilters = { query:"",type:"all",smooth:false,covered:false,lit:false,shops:false };
+const noShops: Shop[] = [];
+const initialBounds: Bounds = {west:6.8,south:50.85,east:7.1,north:51.03};
+export default function HomePage(){
+ const [lang,setLang]=useState<Lang>("de"),[filters,setFilters]=useState(defaults),[bounds,setBounds]=useState(initialBounds);
+ const [tours,setTours]=useState<Tour[]>([]),[shops,setShops]=useState(SEED_SHOPS),[user,setUser]=useState<UserSession|null>(null),[cached,setCached]=useState(false),[limited,setLimited]=useState(false);
+ const [selected,setSelected]=useState<Tour|null>(null),[shop,setShop]=useState<Shop|null>(null),[detail,setDetail]=useState(false),[list,setList]=useState(false),[drawer,setDrawer]=useState(false),[menu,setMenu]=useState(false),[auth,setAuth]=useState(false),[help,setHelp]=useState(false);
+ const [recording,setRecording]=useState<Recording|null>(null),[publish,setPublish]=useState(false),[editing,setEditing]=useState<Tour|null>(null),[photo,setPhoto]=useState<string|null>(null),[location,setLocation]=useState<Coordinate|null>(null),[flyTo,setFlyTo]=useState<Coordinate|null>(null),[following,setFollowing]=useState(false);
+ const [message,setMessage]=useState(""),[reload,setReload]=useState(0);
+ const wanted=useRef<string|null>(null),recordingStatus=useRef<string|undefined>(undefined),mapError=useRef(false),c=t(lang);
+ const error=useCallback((text:string)=>setMessage(text),[]);
+ const run=async(task:()=>Promise<unknown>)=>{try{await task()}catch(e){if((e as Error).name!=="AbortError")error((e as Error).message)}};
+ const updateUrl=(tour:Tour|null)=>{const u=new URL(window.location.href);u.searchParams.delete("tour");u.hash="";if(tour&&!tour.local){u.searchParams.set("tour",tour.id);if(tour.share_token)u.hash=new URLSearchParams({key:tour.share_token}).toString()}window.history.replaceState(null,"",u.toString())};
+ const choose=useCallback(async(tour:Tour,token?:string)=>{
+   wanted.current=tour.id;setSelected(tour);setDetail(true);setShop(null);setList(false);
+   if(tour.local)return;
+   try{const loaded=await readTour(tour.id,token);if(wanted.current===tour.id)setSelected(loaded)}catch(e){error((e as Error).message)}
+ },[error]);
+ useEffect(()=>{
+   let saved: string | null = null;
+   try { saved = localStorage.getItem("rollspot_lang"); } catch {}
+   setLang(saved==="de"||saved==="en"?saved:detectBrowserLang());
+   let active=true;
+   const refresh=()=>{void getSession().then(u=>{if(active)setUser(u)}).catch(e=>{if(active)error(e.message)})};
+   refresh();const unwatch=watchAuth(refresh);
+   let unlinks:(()=>void)|undefined;
+   void watchAppLinks(error).then(fn=>{if(active)unlinks=fn;else fn()}).catch(e=>error(e.message));
+   const openLink=()=>{const u=new URL(window.location.href),id=u.searchParams.get("tour"),token=new URLSearchParams(u.hash.slice(1)).get("key")??undefined;if(!id)return;wanted.current=id;void readTour(id,token).then(t=>{if(active&&wanted.current===id){setSelected(t);setDetail(true);setList(false)}}).catch(e=>{if(active)error(e.message)})};
+   openLink();window.addEventListener("popstate",openLink);
+   if("serviceWorker" in navigator){if(process.env.NODE_ENV==="production"&&!isNative())void navigator.serviceWorker.register("/sw.js").catch(e=>error(e.message));else void navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.filter(r=>r.active?.scriptURL.endsWith("/sw.js")).map(r=>r.unregister())))}
+   return()=>{active=false;unwatch();unlinks?.();window.removeEventListener("popstate",openLink)};
+ },[error]);
+ useEffect(()=>{document.documentElement.lang=lang},[lang]);
+ useEffect(()=>subscribeRecording((r,e)=>{
+   if(e)error(e);
+   if(recordingStatus.current&&recordingStatus.current!=="stopped"&&r?.status==="stopped"){setEditing(null);setPublish(true)}
+   recordingStatus.current=r?.status;
+   setRecording(r);
+   const p=r?.fixes.at(-1);if(p)setLocation(p);
+ }),[error]);
+ useEffect(()=>{
+   let active=true;
+   const timer=setTimeout(()=>{void fetchCatalogue(bounds,filters.query).then(data=>{if(active){setTours(data.tours);setShops(data.shops);setCached(data.cached);setLimited(data.limited)}}).catch(e=>{if(active)error(e.message)})},250);
+   return()=>{active=false;clearTimeout(timer)};
+ },[bounds,filters.query,user?.id,reload,error]);
+ useEffect(()=>{if(!following)return;return followPosition(p=>{setLocation(p);setFlyTo(p)},s=>{setFollowing(false);error(s)})},[following,error]);
+ const visible=useMemo(()=>filterTours(tours,filters,filters.query?undefined:bounds),[tours,filters,bounds]);
+ const searchedShops=useMemo(()=>shops.filter(s=>!filters.query||`${s.name} ${s.address} ${s.brands.join(" ")}`.toLowerCase().includes(filters.query.toLowerCase())),[shops,filters.query]);
+ const visibleShops=filters.shops?searchedShops:noShops;
+ const activeFilters=filters.type!=="all"||filters.smooth||filters.covered||filters.lit||filters.shops;
+ const onWaypoint=(p:Waypoint)=>{setFlyTo(p);if(p.photo||p.photo_url)setPhoto(p.photo||p.photo_url!);else setMessage(waypointLabels[p.kind])};
+ const closeDetail=()=>{setDetail(false);if(!following){wanted.current=null;setSelected(null);updateUrl(null)}};
+ const openTour=(tour:Tour)=>{updateUrl(tour);void choose(tour,tour.share_token)};
+ return <main className="app">
+  <SurfskateMap tours={visible} shops={shop&&!visibleShops.some(s=>s.id===shop.id)?[...visibleShops,shop]:visibleShops} selected={selected} recording={recording} location={location} flyTo={flyTo} onSelect={id=>{const tour=tours.find(t=>t.id===id)??(selected?.id===id?selected:null);if(tour)openTour(tour)}} onShop={s=>{setShop(s);setDetail(false);setFlyTo(s)}} onWaypoint={onWaypoint} onBounds={setBounds} onError={s=>{if(!mapError.current){mapError.current=true;error(s)}}}/>
+  <header className="topbar"><Search size={17} aria-hidden/><input type="search" aria-label={c.search} placeholder={c.search} value={filters.query} onChange={e=>{setFilters(f=>({...f,query:e.target.value}));if(e.target.value)setList(true)}}/><button className="icon-button" aria-label={c.filters} onClick={()=>setDrawer(true)}><SlidersHorizontal size={19}/>{activeFilters&&<span className="active-dot"/>}</button><button className="icon-button" aria-label={c.menu} onClick={()=>setMenu(true)}><Menu size={20}/></button></header>
+  {message&&<div className="toast" role="status"><span>{message}</span><button className="icon-button" aria-label={c.close} onClick={()=>setMessage("")}><X size={16}/></button></div>}
+  {!recording&&<><div className="map-key"><span className="key-solid"/>FLOW <span className="key-dash" style={{marginLeft:10}}/>MIXED</div><div className="map-actions"><button className="icon-button" aria-label={c.locate} onClick={()=>run(async()=>{const p=await locate();setLocation(p);setFlyTo(p)})}><LocateFixed size={21}/></button>{following?<button className="secondary" onClick={()=>setFollowing(false)}>{c.stopFollow}</button>:<button className="primary" onClick={()=>run(async()=>{if(!confirm(c.consent))return;setSelected(null);setDetail(false);setList(false);setFollowing(false);setMessage("");await controlRecording("start")})}><span className="rec-dot"/>{c.record}</button>}</div><BottomList lang={lang} tours={visible} shops={filters.shops||filters.query?searchedShops:[]} query={filters.query} open={list} onToggle={setList} onSelect={openTour} onShop={s=>{setShop(s);setList(false);setFlyTo(s)}}/></>}
+  {recording&&<RecordingPanel recording={recording} lang={lang} onPublish={()=>{setEditing(null);setPublish(true)}} onError={error}/>}
+  {cached&&<span className="eyebrow" style={{position:"fixed",top:"calc(max(12px, env(safe-area-inset-top)) + 58px)",left:16,background:"var(--paper)",padding:5}}>{c.offline}</span>}
+  {limited&&<button style={{position:"fixed",left:16,top:100}} className="secondary" onClick={()=>setMessage(lang==="de"?"Maximal 300 Touren. Bitte näher heranzoomen.":"Up to 300 tours shown. Zoom in to narrow the area.")}>300+ TOURS</button>}
+  {drawer&&<Sheet title={c.filters} onClose={()=>setDrawer(false)}><div className="filter-grid"><label>{c.type}<select value={filters.type} onChange={e=>setFilters(f=>({...f,type:e.target.value as TourFilters["type"]}))}><option value="all">{c.all}</option>{Object.entries(typeLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>{([['smooth',c.smooth],['covered',c.covered],['lit',c.lit],['shops',c.shops]] as const).map(([key,label])=><label key={key} className="toggle">{label}<input type="checkbox" checked={filters[key]} onChange={e=>setFilters(f=>({...f,[key]:e.target.checked}))}/></label>)}<button className="secondary" onClick={()=>setFilters(defaults)}>{c.reset}</button><button className="primary" onClick={()=>setDrawer(false)}>{c.done}</button></div></Sheet>}
+  {menu&&<Sheet title="ROLLSPOT / RAW CONCRETE" onClose={()=>setMenu(false)}><div className="stack"><div className="actions">{(["de","en"] as const).map(l=><button key={l} className="secondary" aria-pressed={lang===l} onClick={()=>{setLang(l);document.documentElement.lang=l;try{localStorage.setItem("rollspot_lang",l)}catch{}}}>{l.toUpperCase()}</button>)}</div>{!isSupabaseConfigured&&<p className="notice">{c.localMode}</p>}<p>{user?.nickname??c.loginHint}</p>{user?<button onClick={()=>run(async()=>{await signOut();setUser(null);setSelected(null);setDetail(false);updateUrl(null);setMenu(false);setReload(n=>n+1)})}>{c.logout}</button>:<button onClick={()=>{setMenu(false);setAuth(true)}}>{c.login}</button>}<button onClick={()=>{setMenu(false);setHelp(true)}}>{c.help}</button><button onClick={()=>{setReload(n=>n+1);setMenu(false)}}>{c.retry}</button><div className="row"><Link href="/impressum/">Impressum</Link><Link href="/datenschutz/">Datenschutz</Link></div>{user&&<button className="secondary" onClick={()=>run(async()=>{if(!confirm(c.accountConfirm))return;await deleteAccount();setUser(null);setMenu(false);setSelected(null);setDetail(false);setReload(n=>n+1)})}>{c.deleteAccount}</button>}</div></Sheet>}
+  {help&&<Sheet title={c.help} onClose={()=>setHelp(false)}><p>{c.helpText}</p><p className="section"><a href="mailto:mail@jankirschke.de">mail@jankirschke.de</a></p></Sheet>}
+  {auth&&<AuthModal lang={lang} onClose={()=>setAuth(false)}/>}
+  {selected&&detail&&!publish&&<TourReport tour={selected} lang={lang} user={user} onClose={closeDetail} onFollow={()=>{setFollowing(true);setDetail(false)}} onPublish={()=>{setEditing(selected);setPublish(true)}} onDelete={()=>run(async()=>{if(!confirm(c.deleteConfirm))return;await deleteTour(selected);setSelected(null);setDetail(false);updateUrl(null);setReload(n=>n+1)})} onReport={()=>run(async()=>{if(!user){setDetail(false);setAuth(true);return}const reason=prompt(lang==="de"?"Grund der Meldung":"Reason for report");if(reason===null)return;await reportTour(selected.id,reason);error(lang==="de"?"Meldung gespeichert":"Report saved")})} onBlock={()=>run(async()=>{if(!user){setDetail(false);setAuth(true);return}await blockContributor(selected.owner_id);setSelected(null);setDetail(false);setReload(n=>n+1)})} onWaypoint={onWaypoint} onPhoto={setPhoto} onError={error}/>}
+  {publish&&(recording||editing)&&<PublishSheet key={editing?.id??recording!.id} lang={lang} recording={recording} initial={editing} user={user} connected={isSupabaseConfigured} onClose={()=>{setPublish(false);setEditing(null);setReload(n=>n+1)}} onLogin={()=>{setPublish(false);setAuth(true)}} onSave={async tour=>{const saved=await saveTour(tour,user);if(recording?.id===tour.id)await controlRecording("discard");setPublish(false);setEditing(null);setSelected(saved);setDetail(true);setReload(n=>n+1);setMessage(saved.local?c.savedLocal:c.savedOnline);updateUrl(saved)}}/>}
+  {shop&&<Sheet title={shop.name} onClose={()=>setShop(null)}><div className="stack"><p>{shop.address}</p><small>{shop.brands.join(" / ")}</small><small>DEMO BOARDS: {shop.demoAvailable?"YES":"NO"}</small>{shop.isPartner&&<p className="notice">PARTNER / AD</p>}<div className="actions"><button className="primary row" onClick={()=>run(()=>openExternal(buildMapsUrl(shop.lat,shop.lng,shop.name)))}><Navigation size={16}/>MAPS</button><button className="secondary row" onClick={()=>run(()=>openExternal(shop.url))}><ExternalLink size={16}/>WEBSITE</button></div></div></Sheet>}
+  {photo&&<PhotoLightbox url={photo} onClose={()=>setPhoto(null)}/>}
+ </main>;
 }

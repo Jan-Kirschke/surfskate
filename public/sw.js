@@ -1,38 +1,39 @@
-const CACHE_NAME = "rollspot-shell-v1";
-const SHELL_URLS = ["/", "/impressum", "/datenschutz", "/manifest.webmanifest", "/icon-192.png"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)).catch(() => {})
-  );
-  self.skipWaiting();
+const CACHE = "rollspot-shell-v2";
+const SHELL = ["/", "/impressum/", "/datenschutz/", "/manifest.webmanifest", "/icon-192.png"];
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(SHELL);
+    const root = await cache.match("/");
+    const html = await root.text();
+    const assets = [...new Set(html.match(/\/_next\/static\/[^\s"'<>]+\.(?:js|css)/g) || [])];
+    await cache.addAll(assets);
+    await self.skipWaiting();
+  })());
 });
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => { for (const key of await caches.keys()) if (key.startsWith("rollspot-shell-") && key !== CACHE) await caches.delete(key); await self.clients.claim(); })());
 });
-
-self.addEventListener("fetch", (event) => {
-  const { request } = event;
-  if (request.method !== "GET") return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  // Network-first so updates land immediately, falling back to cached shell when offline
-  event.respondWith(
-    fetch(request)
-      .then((res) => {
-        if (res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(request).then((hit) => hit || caches.match("/")))
-  );
+self.addEventListener("fetch", event => {
+  const r = event.request, url = new URL(r.url);
+  if (r.method !== "GET" || url.origin !== self.location.origin) return;
+  const asset = url.pathname.startsWith("/_next/static/");
+  const document = r.mode === "navigate";
+  if (!asset && !document && !SHELL.includes(url.pathname)) return;
+  if (url.searchParams.has("code") || url.searchParams.has("access_token")) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const response = await fetch(r);
+      if (response.ok && !url.search) {
+        await cache.put(r, response.clone());
+        const keys = await cache.keys();
+        if (keys.length > 150) { const old = keys.find(k => !SHELL.includes(new URL(k.url).pathname)); if (old) await cache.delete(old); }
+      }
+      return response;
+    } catch {
+      const cached = await cache.match(r) || (document ? await cache.match(url.pathname) || await cache.match("/") : null);
+      return cached || Response.error();
+    }
+  })());
 });

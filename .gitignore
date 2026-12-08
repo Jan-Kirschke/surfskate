@@ -4,3 +4,17 @@ out/
 .env*.local
 *.tsbuildinfo
 next-env.d.ts
+.env
+*.p8
+*.key
+.signing/
+*.p12
+*.mobileprovision
+*.ipa
+*.xcarchive/
+test-results/
+playwright-report/
+supabase/.temp/
+supabase/.branches/
+ios/TrackingCore/.build/
+public/.well-known/apple-app-site-association

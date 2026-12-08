@@ -1,353 +1,150 @@
-import { computeAverageSurface } from "./geo";
-import { SEED_RATINGS, SEED_SHOPS, SEED_SPOTS } from "./seed-cologne";
+import { App } from "@capacitor/app";
 import { getSupabaseClient } from "./supabase";
-import type { AccessType, Shop, Spot, SpotRating, SpotType, UserSession } from "./types";
-
-const DEMO_SPOTS_KEY = "rollspot_demo_spots_v1";
-const DEMO_RATINGS_KEY = "rollspot_demo_ratings_v1";
-const DEMO_USER_KEY = "rollspot_demo_user_v1";
-const CACHE_SPOTS_KEY = "rollspot_cached_spots_v1";
-const CACHE_SHOPS_KEY = "rollspot_cached_shops_v1";
-
-function readStorage<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeStorage<T>(key: string, value: T) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // shortcut: ignore storage quota errors
-  }
-}
+import { SEED_SHOPS } from "./seed-cologne";
+import { localRead, localValues, localWrite } from "./local-db";
+import { SITE_URL, isNative, authRedirectUrl } from "./platform";
+import { validateTour } from "./tracking";
+import type { Bounds, Shop, Tour, UserSession, Waypoint } from "./types";
 
 export async function getSession(): Promise<UserSession | null> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return readStorage<UserSession | null>(DEMO_USER_KEY, null);
-  }
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return null;
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("nickname")
-    .eq("id", data.user.id)
-    .maybeSingle();
-
-  const nickname =
-    profile?.nickname ||
-    (data.user.user_metadata?.nickname as string | undefined) ||
-    "Rider";
-
-  return { id: data.user.id, nickname, mode: "supabase" };
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client.auth.getSession();
+  if (error) throw error;
+  const user = data.session?.user;
+  return user ? { id: user.id, nickname: String(user.user_metadata?.nickname || "Rider").slice(0, 24) } : null;
 }
-
-export async function signInDemo(nickname: string): Promise<UserSession> {
-  const user: UserSession = {
-    id: `demo-${crypto.randomUUID()}`,
-    nickname: nickname.trim().slice(0, 24) || "Rider",
-    mode: "demo",
-  };
-  writeStorage(DEMO_USER_KEY, user);
-  return user;
-}
-
 export async function signInMagicLink(email: string, nickname: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) throw new Error("Supabase not configured");
-
-  const { error } = await supabase.auth.signInWithOtp({
-    email: email.trim(),
-    options: {
-      emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
-      data: { nickname: nickname.trim().slice(0, 24) || "Rider" },
-    },
-  });
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Connect a Supabase project before signing in. You can still record and save locally.");
+  const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: authRedirectUrl(), data: { nickname: nickname.trim().slice(0, 24) || "Rider" } } });
   if (error) throw error;
 }
-
 export async function signOut(): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    if (typeof window !== "undefined") window.localStorage.removeItem(DEMO_USER_KEY);
-    return;
+  const client = getSupabaseClient();
+  if (client) { const { error } = await client.auth.signOut({ scope: "local" }); if (error) throw error; }
+}
+export function watchAuth(callback: () => void): () => void {
+  const subscription = getSupabaseClient()?.auth.onAuthStateChange(() => callback());
+  return () => subscription?.data.subscription.unsubscribe();
+}
+export async function handleAppUrl(raw: string): Promise<void> {
+  const url = new URL(raw);
+  const allowed = url.protocol === "rollspot:" && url.hostname === "auth" || url.origin === new URL(SITE_URL).origin;
+  if (!allowed) return;
+  const code = url.searchParams.get("code");
+  if (code) {
+    const client = getSupabaseClient();
+    if (!client) throw new Error("Backend not connected");
+    const { error } = await client.auth.exchangeCodeForSession(code);
+    if (error) throw error;
   }
-  await supabase.auth.signOut();
+  url.searchParams.delete("code");
+  if (url.origin === new URL(SITE_URL).origin && url.searchParams.has("tour")) {
+    window.history.replaceState(null, "", "/?" + url.searchParams.toString() + url.hash);
+    window.dispatchEvent(new Event("popstate"));
+  }
+}
+export async function watchAppLinks(onError: (message: string) => void): Promise<() => void> {
+  if (!isNative()) return () => {};
+  const listener = await App.addListener("appUrlOpen", ({ url }) => { void handleAppUrl(url).catch(e => onError(e.message)); });
+  const initial = await App.getLaunchUrl();
+  if (initial?.url) await handleAppUrl(initial.url);
+  return () => { void listener.remove(); };
 }
 
-export async function fetchSpotsAndShops(bounds?: {
-  minLat: number;
-  minLng: number;
-  maxLat: number;
-  maxLng: number;
-}): Promise<{ spots: Spot[]; shops: Shop[]; fromCache: boolean }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    const spots = readStorage<Spot[]>(DEMO_SPOTS_KEY, SEED_SPOTS);
-    return { spots, shops: SEED_SHOPS, fromCache: false };
-  }
-
+type Catalogue = { tours: Tour[]; shops: Shop[]; cached: boolean; limited: boolean };
+export async function fetchCatalogue(bounds: Bounds, query = ""): Promise<Catalogue> {
+  const local = await localValues<Tour>("tours");
+  const client = getSupabaseClient();
+  if (!client) return { tours: local, shops: SEED_SHOPS, cached: false, limited: false };
   try {
-    let spotsQuery = supabase
-      .from("spots")
-      .select(
-        "id,name,lat,lng,spot_type,access_type,surface_avg,rating_count,rain_safe,lit_night,note,photo_urls,author_nickname,created_at"
-      )
-      .order("created_at", { ascending: false })
-      .limit(300);
-
-    if (bounds) {
-      spotsQuery = spotsQuery
-        .gte("lat", bounds.minLat)
-        .lte("lat", bounds.maxLat)
-        .gte("lng", bounds.minLng)
-        .lte("lng", bounds.maxLng);
+    const [{ data: rows, error }, { data: shops, error: shopError }] = await Promise.all([
+      client.rpc("tours_in_view", { p_west: bounds.west, p_south: bounds.south, p_east: bounds.east, p_north: bounds.north, p_query: query.trim().slice(0, 100) }),
+      client.from("shops").select("id,name,lat,lng,address,url,brands,demo_available,is_partner"),
+    ]);
+    if (error) throw error; if (shopError) throw shopError;
+    const tours = (rows || []) as Tour[];
+    const retained: Shop[] = (shops || []).map(s => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, address: s.address, url: s.url, brands: s.brands, demoAvailable: s.demo_available, isPartner: s.is_partner }));
+    // Never leave an owner's link-only server data in an anonymous catalogue cache.
+    await localWrite("cache", "catalogue", { tours: tours.filter(t => t.visibility === "public"), shops: retained });
+    return { tours: [...tours, ...local.filter(t => !tours.some(s => s.id === t.id))], shops: retained, cached: false, limited: tours.length >= 300 };
+  } catch (error) {
+    const cached = await localRead<{tours: Tour[]; shops: Shop[]}>("cache", "catalogue");
+    if (!cached) throw error;
+    return { tours: [...cached.tours, ...local], shops: cached.shops, cached: true, limited: false };
+  }
+}
+export async function readTour(id: string, token?: string): Promise<Tour> {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error("Invalid tour link");
+  const local = await localRead<Tour>("tours", id);
+  if (local) return local;
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Backend not connected; this shared tour cannot be loaded");
+  const { data, error } = await client.functions.invoke("tour-access", { body: { id, token } });
+  if (error || !data?.tour) throw new Error("Tour unavailable, deleted, or this link has no access");
+  return { ...data.tour, share_token: token } as Tour;
+}
+export async function shareToken(tour: Tour): Promise<Tour> {
+  if (tour.visibility !== "link-only" || tour.share_token) return tour;
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Backend not connected");
+  const { data, error } = await client.from("tour_share_links").select("token").eq("tour_id", tour.id).single();
+  if (error) throw error;
+  return { ...tour, share_token: data.token };
+}
+export async function saveTour(tour: Tour, user: UserSession | null): Promise<Tour> {
+  validateTour(tour);
+  const pending = { ...tour, local: true };
+  await localWrite("tours", tour.id, pending);
+  const client = getSupabaseClient();
+  if (!client || !user) return pending;
+  if (tour.owner_id && tour.owner_id !== user.id) throw new Error("This recording belongs to another account");
+  const waypoints: Waypoint[] = [];
+  for (const p of tour.waypoints) {
+    const { photo, photo_url: _url, ...point } = p;
+    if (photo) {
+      const blob = await (await fetch(photo)).blob();
+      if (blob.size > 2 * 1024 * 1024 || blob.type !== "image/webp") throw new Error("Photo must be WebP and smaller than 2 MB");
+      const path = `${user.id}/${tour.id}/${p.id}.webp`;
+      const { error } = await client.storage.from("tour-photos").upload(path, blob, { upsert: true, contentType: "image/webp" });
+      if (error) throw error;
+      point.photo_path = path;
     }
-
-    const [{ data: spotsRows, error: spotsErr }, { data: shopsRows, error: shopsErr }] =
-      await Promise.all([
-        spotsQuery,
-        supabase
-          .from("shops")
-          .select("id,name,lat,lng,address,url,brands,demo_available,is_partner"),
-      ]);
-
-    if (spotsErr) throw spotsErr;
-    if (shopsErr) throw shopsErr;
-
-    const spots: Spot[] = (spotsRows ?? []).map((r) => ({
-      id: r.id,
-      name: r.name,
-      lat: r.lat,
-      lng: r.lng,
-      spotType: r.spot_type as SpotType,
-      accessType: r.access_type as AccessType,
-      surfaceAvg: Number(r.surface_avg),
-      ratingCount: Number(r.rating_count),
-      rainSafe: Boolean(r.rain_safe),
-      litNight: Boolean(r.lit_night),
-      note: r.note ?? "",
-      photoUrls: Array.isArray(r.photo_urls) ? r.photo_urls : [],
-      authorNickname: r.author_nickname ?? "Rider",
-      createdAt: r.created_at,
-    }));
-
-    const shops: Shop[] = (shopsRows ?? []).map((s) => ({
-      id: s.id,
-      name: s.name,
-      lat: s.lat,
-      lng: s.lng,
-      address: s.address,
-      url: s.url ?? "",
-      brands: Array.isArray(s.brands) ? s.brands : [],
-      demoAvailable: Boolean(s.demo_available),
-      isPartner: Boolean(s.is_partner),
-    }));
-
-    writeStorage(CACHE_SPOTS_KEY, spots);
-    writeStorage(CACHE_SHOPS_KEY, shops);
-    return { spots, shops, fromCache: false };
-  } catch {
-    return {
-      spots: readStorage<Spot[]>(CACHE_SPOTS_KEY, SEED_SPOTS),
-      shops: readStorage<Shop[]>(CACHE_SHOPS_KEY, SEED_SHOPS),
-      fromCache: true,
-    };
+    waypoints.push(point);
   }
-}
-
-export async function fetchSpotRatings(spotId: string): Promise<SpotRating[]> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    const all = readStorage<SpotRating[]>(DEMO_RATINGS_KEY, SEED_RATINGS);
-    return all
-      .filter((r) => r.spotId === spotId)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }
-
-  const { data, error } = await supabase
-    .from("spot_ratings")
-    .select("id,spot_id,author_nickname,surface_score,status_note,created_at")
-    .eq("spot_id", spotId)
-    .order("created_at", { ascending: false })
-    .limit(20);
-
+  const { local: _local, share_token: _token, ...payload } = tour;
+  const { data, error } = await client.rpc("publish_tour", { p_tour: { ...payload, owner_id: user.id, author_nickname: user.nickname, waypoints } });
   if (error) throw error;
-  return (data ?? []).map((r) => ({
-    id: r.id,
-    spotId: r.spot_id,
-    authorNickname: r.author_nickname ?? "Rider",
-    surfaceScore: r.surface_score,
-    statusNote: r.status_note ?? "",
-    createdAt: r.created_at,
-  }));
+  const saved = data as Tour;
+  await localWrite("tours", tour.id, undefined);
+  return saved;
 }
-
-export async function createSpot(input: {
-  name: string;
-  lat: number;
-  lng: number;
-  spotType: SpotType;
-  accessType: AccessType;
-  surfaceScore: number;
-  rainSafe: boolean;
-  litNight: boolean;
-  note: string;
-  photos: Array<{ blob: Blob; previewUrl: string }>;
-  user: UserSession;
-}): Promise<Spot> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    const spot: Spot = {
-      id: `spot-${crypto.randomUUID()}`,
-      name: input.name.trim(),
-      lat: input.lat,
-      lng: input.lng,
-      spotType: input.spotType,
-      accessType: input.accessType,
-      surfaceAvg: input.surfaceScore,
-      ratingCount: 1,
-      rainSafe: input.rainSafe,
-      litNight: input.litNight,
-      note: input.note.trim(),
-      photoUrls: input.photos.map((p) => p.previewUrl),
-      authorNickname: input.user.nickname,
-      createdAt: new Date().toISOString(),
-    };
-    const current = readStorage<Spot[]>(DEMO_SPOTS_KEY, SEED_SPOTS);
-    writeStorage(DEMO_SPOTS_KEY, [spot, ...current]);
-    return spot;
-  }
-
-  const photoUrls: string[] = [];
-  for (const p of input.photos.slice(0, 3)) {
-    const path = `${input.user.id}/${crypto.randomUUID()}.webp`;
-    const { error: uploadErr } = await supabase.storage
-      .from("spot-photos")
-      .upload(path, p.blob, { contentType: "image/webp" });
-    if (uploadErr) throw uploadErr;
-    const { data: pub } = supabase.storage.from("spot-photos").getPublicUrl(path);
-    photoUrls.push(pub.publicUrl);
-  }
-
-  const { data, error } = await supabase
-    .from("spots")
-    .insert({
-      name: input.name.trim(),
-      lat: input.lat,
-      lng: input.lng,
-      spot_type: input.spotType,
-      access_type: input.accessType,
-      surface_avg: input.surfaceScore,
-      rating_count: 1,
-      rain_safe: input.rainSafe,
-      lit_night: input.litNight,
-      note: input.note.trim(),
-      photo_urls: photoUrls,
-      created_by: input.user.id,
-      author_nickname: input.user.nickname,
-    })
-    .select("*")
-    .single();
-
+export async function deleteTour(tour: Tour): Promise<void> {
+  if (tour.local) { await localWrite("tours", tour.id, undefined); return; }
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Backend not connected");
+  const { error } = await client.functions.invoke("account-actions", { body: { action: "delete-tour", id: tour.id } });
   if (error) throw error;
-  return {
-    id: data.id,
-    name: data.name,
-    lat: data.lat,
-    lng: data.lng,
-    spotType: data.spot_type,
-    accessType: data.access_type,
-    surfaceAvg: Number(data.surface_avg),
-    ratingCount: Number(data.rating_count),
-    rainSafe: Boolean(data.rain_safe),
-    litNight: Boolean(data.lit_night),
-    note: data.note ?? "",
-    photoUrls: data.photo_urls ?? [],
-    authorNickname: data.author_nickname ?? input.user.nickname,
-    createdAt: data.created_at,
-  };
+  await localWrite("cache", "catalogue", undefined);
 }
-
-export async function addSpotRating(input: {
-  spot: Spot;
-  surfaceScore: number;
-  statusNote: string;
-  user: UserSession;
-}): Promise<{ rating: SpotRating; updatedAvg: number; updatedCount: number }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    const rating: SpotRating = {
-      id: `rating-${crypto.randomUUID()}`,
-      spotId: input.spot.id,
-      authorNickname: input.user.nickname,
-      surfaceScore: input.surfaceScore,
-      statusNote: input.statusNote.trim(),
-      createdAt: new Date().toISOString(),
-    };
-    const ratings = readStorage<SpotRating[]>(DEMO_RATINGS_KEY, SEED_RATINGS);
-    writeStorage(DEMO_RATINGS_KEY, [rating, ...ratings]);
-
-    const { avg, count } = computeAverageSurface(
-      input.spot.surfaceAvg,
-      input.spot.ratingCount,
-      input.surfaceScore
-    );
-    const spots = readStorage<Spot[]>(DEMO_SPOTS_KEY, SEED_SPOTS).map((s) =>
-      s.id === input.spot.id ? { ...s, surfaceAvg: avg, ratingCount: count } : s
-    );
-    writeStorage(DEMO_SPOTS_KEY, spots);
-    return { rating, updatedAvg: avg, updatedCount: count };
-  }
-
-  const { data, error } = await supabase
-    .from("spot_ratings")
-    .insert({
-      spot_id: input.spot.id,
-      user_id: input.user.id,
-      author_nickname: input.user.nickname,
-      surface_score: input.surfaceScore,
-      status_note: input.statusNote.trim(),
-    })
-    .select("*")
-    .single();
+export async function deleteAccount(): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Backend not connected");
+  const { error } = await client.functions.invoke("account-actions", { body: { action: "delete-account" } });
   if (error) throw error;
-
-  const { data: updatedSpot } = await supabase
-    .from("spots")
-    .select("surface_avg,rating_count")
-    .eq("id", input.spot.id)
-    .single();
-
-  return {
-    rating: {
-      id: data.id,
-      spotId: data.spot_id,
-      authorNickname: data.author_nickname ?? input.user.nickname,
-      surfaceScore: data.surface_score,
-      statusNote: data.status_note ?? "",
-      createdAt: data.created_at,
-    },
-    updatedAvg: Number(updatedSpot?.surface_avg ?? input.spot.surfaceAvg),
-    updatedCount: Number(updatedSpot?.rating_count ?? input.spot.ratingCount + 1),
-  };
+  await client.auth.signOut({ scope: "local" });
+  await localWrite("cache", "catalogue", undefined);
 }
-
-export async function reportSpot(spotId: string, user: UserSession): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return;
-  const { error } = await supabase.from("spot_reports").insert({
-    spot_id: spotId,
-    user_id: user.id,
-    reason: "reported_gone_or_invalid",
-  });
+export async function reportTour(id: string, reason: string): Promise<void> {
+  const client = getSupabaseClient(), user = await getSession();
+  if (!client || !user) throw new Error("Sign in to report a tour");
+  const { error } = await client.from("tour_reports").upsert({ tour_id: id, reporter_id: user.id, reason: reason.trim().slice(0, 500) || "unsafe_or_invalid" }, { onConflict: "tour_id,reporter_id" });
+  if (error) throw error;
+}
+export async function blockContributor(id: string): Promise<void> {
+  const client = getSupabaseClient(), user = await getSession();
+  if (!client || !user) throw new Error("Sign in to block a contributor");
+  const { error } = await client.from("blocked_contributors").upsert({ user_id: user.id, blocked_id: id }, { ignoreDuplicates: true });
   if (error) throw error;
 }

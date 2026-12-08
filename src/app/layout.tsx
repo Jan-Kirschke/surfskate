@@ -2,8 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RollSpot — Surfskate Spots & Shops",
-  description: "Find smooth concrete surfskate spots and local shops.",
+  title: "RollSpot — Raw Concrete / Surfskate Tours",
+  description: "Find, record and share surfskate tours. Local shops, smooth concrete, real routes.",
+  referrer: "no-referrer",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -22,10 +23,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
-  themeColor: "#0f172a",
+  themeColor: "#E6E7E5",
 };
 
 export default function RootLayout({
@@ -33,7 +32,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="de">
-      <body className="antialiased selection:bg-sky-500/30">{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

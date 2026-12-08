@@ -1,0 +1,19 @@
+rollspot.jankirschke.de {
+    root * /srv/rollspot/current
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
+        Strict-Transport-Security "max-age=31536000"
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' https://tiles.openfreemap.org; connect-src 'self' https://*.supabase.co https://tiles.openfreemap.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    }
+    @association path /.well-known/apple-app-site-association
+    header @association Content-Type application/json
+    @static path /_next/static/*
+    header @static Cache-Control "public, max-age=31536000, immutable"
+    @entry not path /_next/static/*
+    header @entry Cache-Control "no-cache"
+    try_files {path} {path}/index.html =404
+    file_server
+}

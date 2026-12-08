@@ -3,6 +3,7 @@ export async function compressImage(
   maxDimension = 1200,
   quality = 0.8
 ): Promise<{ blob: Blob; previewUrl: string }> {
+  if (!file.type.startsWith("image/") || file.size > 20 * 1024 * 1024) throw new Error("Choose an image smaller than 20 MB");
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -27,6 +28,7 @@ export async function compressImage(
     );
   });
 
+  if (blob.type !== "image/webp" || blob.size > 2 * 1024 * 1024) throw new Error("Photo conversion needs WebP support and a result smaller than 2 MB");
   const previewUrl = await blobToDataUrl(blob);
   return { blob, previewUrl };
 }
