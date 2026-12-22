@@ -69,6 +69,7 @@ test("route bounding boxes include crossing lines without a vertex inside", () =
 test("GPX escapes user text and keeps pause segments", () => {
   const t={title:'A < B & "C"',geometry:{type:"MultiLineString",coordinates:[[[6,50],[6.1,50]],[[7,50],[7.1,50]]]},waypoints:[]} as unknown as Tour;
   const xml=tourGpx(t);
+  assert.ok(xml.includes('creator="Surfskate"'));
   assert.ok(xml.includes("A &lt; B &amp; &quot;C&quot;"));
   assert.equal(xml.match(/<trkseg>/g)?.length,2);
 });

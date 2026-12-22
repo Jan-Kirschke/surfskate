@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>RollSpot</string>
+        <string>Surfskate</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Surfskate</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,9 +25,9 @@
 	<key>NSCameraUsageDescription</key><string>Füge deiner Tour ein Foto eines Surfskate-Highlights hinzu.</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>Wähle Fotos für die Highlights deiner Surfskate-Tour aus.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>RollSpot zeichnet deine Surfskate-Tour mit präzisem GPS auf und zeigt deine Position auf der Route.</string>
+	<string>Surfskate zeichnet deine Tour mit präzisem GPS auf und zeigt deine Position auf der Route.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Während einer von dir gestarteten Tour speichert RollSpot die Strecke auch bei gesperrtem Display. Stop beendet die Aufnahme.</string>
+	<string>Während einer von dir gestarteten Tour speichert Surfskate die Strecke auch bei gesperrtem Display. Stop beendet die Aufnahme.</string>
 	<key>UIBackgroundModes</key>
 	<array><string>location</string></array>
 	<key>CFBundleURLTypes</key>

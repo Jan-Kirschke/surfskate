@@ -1,6 +1,12 @@
-# RollSpot v2
+# Surfskate
 
 Tour-first surfskate discovery and GPS recording. Concrete UI, MapLibre/OpenFreeMap, static Next.js website, Supabase Cloud and a Capacitor iOS application. Only the curated Cologne shops are seeded; routes must be recorded, not invented from old spots.
+
+## App name and upgrade compatibility
+
+The product is **Surfskate** (previously RollSpot): web/PWA titles, native display names and permission text, the S app icon and launch screen, share text, consent and legal text, and GPX/GeoJSON export names use the new brand.
+
+The existing bundle ID `de.jankirschke.rollspot`, auth scheme `rollspot://auth`, configured `rollspot.jankirschke.de` URLs, IndexedDB `rollspot-v2`, language key, native `RollSpot` journal folder, bridge/Swift package names and signed provisioning files intentionally remain stable. This is an update of the same installed app, not a second app or a data migration. New shell caches use `surfskate-shell-v3` and clean up obsolete app-shell caches only. The App Store Connect display name requires the separate owner-side change documented in [deploy/README.md](deploy/README.md); changing DNS/hosting URLs is a separate coordinated rollout, not a blind text replacement.
 
 ## Local development
 
@@ -13,6 +19,7 @@ npm test
 npm run typecheck
 npm run build
 npm run start
+npx playwright install --with-deps chromium webkit
 npm run test:e2e
 ```
 
@@ -23,6 +30,8 @@ Copy `.env.local.example` to `.env.local`. Set the public Supabase URL and publi
 ## Implementation and verification status
 
 See `openspec/changes/rollspot-v2/` for the approved contracts and the actual unchecked acceptance tasks. Source files and workflow definitions are not evidence of a successful cloud deployment or real iPhone test. The complete web build, browser suite, native compilation and live backend checks must pass before release.
+
+The first TestFlight workflow succeeded on merged `main` (`975bf83`, build 1, [run 48176717510](https://github.com/Jan-Kirschke/surfskate/actions/runs/48176717510)); Jan confirmed installation and reported map/layout defects. Follow-up fixes and their test evidence are tracked in `openspec/changes/iphone-map-and-form-fixes/`. This is not a public launch or completed outdoor acceptance.
 
 The obsolete v1 spot components have been removed. Legacy database tables and browser keys are deliberately not silently dropped. Browser tests exercise real IndexedDB and a controlled GPS hardware fixture; they do not prove physical GPS or iOS background reliability.
 
@@ -62,7 +71,7 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -dest
 
 Bundle ID: `de.jankirschke.rollspot`. The local Core Location plugin is registered by `RollSpotViewController`. Keep the native source, local Swift package and Xcode package reference committed. `cap sync` may regenerate `CapApp-SPM`, not the app's custom package reference. Background location is enabled only during an explicitly started recording; Always permission is not requested indiscriminately.
 
-`Verify RollSpot` runs web/browser checks, database security tests and an unsigned simulator build on GitHub Actions. Standard public-repository runners require no new paid service. A failed CI build is a blocker, not a TestFlight release.
+`Verify Surfskate` runs web/browser checks, database security tests and an unsigned simulator build on GitHub Actions. Standard public-repository runners require no new paid service. A failed CI build is a blocker, not a TestFlight release.
 
 ## TestFlight and live website
 

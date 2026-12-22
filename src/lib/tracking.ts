@@ -100,7 +100,7 @@ export function validateTour(t: Tour): void {
 
 const escapeXml = (s: string) => s.replace(/[<>&'\"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]!);
 export function tourGpx(t: Tour): string {
-  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="RollSpot" xmlns="http://www.topografix.com/GPX/1/1">${t.waypoints.map(p => `<wpt lat="${p.lat}" lon="${p.lng}"><name>${escapeXml(p.kind)}</name></wpt>`).join("")}<trk><name>${escapeXml(t.title)}</name>${t.geometry.coordinates.map(s => `<trkseg>${s.map(p => `<trkpt lat="${p[1]}" lon="${p[0]}"/>`).join("")}</trkseg>`).join("")}</trk></gpx>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Surfskate" xmlns="http://www.topografix.com/GPX/1/1">${t.waypoints.map(p => `<wpt lat="${p.lat}" lon="${p.lng}"><name>${escapeXml(p.kind)}</name></wpt>`).join("")}<trk><name>${escapeXml(t.title)}</name>${t.geometry.coordinates.map(s => `<trkseg>${s.map(p => `<trkpt lat="${p[1]}" lon="${p[0]}"/>`).join("")}</trkseg>`).join("")}</trk></gpx>`;
 }
 
 export function tourGeoJson(t: Tour): string {

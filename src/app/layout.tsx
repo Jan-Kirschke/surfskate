@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RollSpot — Raw Concrete / Surfskate Tours",
+  title: "Surfskate — Raw Concrete / Tours",
+  applicationName: "Surfskate",
   description: "Find, record and share surfskate tours. Local shops, smooth concrete, real routes.",
   referrer: "no-referrer",
   manifest: "/manifest.webmanifest",
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "RollSpot",
+    title: "Surfskate",
   },
 };
 

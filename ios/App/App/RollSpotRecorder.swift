@@ -22,6 +22,7 @@ public class RollSpotRecorder: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDel
     private var now: Double { Date().timeIntervalSince1970 * 1000 }
     public override func load() {
         do {
+            // Keep the installed journal path so existing recordings survive the display-name change.
             let directory = try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true).appendingPathComponent("RollSpot",isDirectory:true)
             core = try RecorderCore(directory:directory)
         } catch { loadError = error }
@@ -70,10 +71,10 @@ public class RollSpotRecorder: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDel
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .authorizedAlways,.authorizedWhenInUse:
-            guard manager.accuracyAuthorization == .fullAccuracy else { rejectPending("Enable Precise Location for RollSpot in Settings");return }
+            guard manager.accuracyAuthorization == .fullAccuracy else { rejectPending("Enable Precise Location for Surfskate in Settings");return }
             if let (call,action)=pendingControl { pendingControl=nil;perform(call,action:action) }
             if !pendingLocations.isEmpty && core?.draft?.status != "recording" { manager.requestLocation() }
-        default: rejectPending("Location permission denied. Enable location for RollSpot in Settings.")
+        default: rejectPending("Location permission denied. Enable location for Surfskate in Settings.")
         }
     }
     private func rejectPending(_ message:String) {
@@ -153,7 +154,7 @@ public class RollSpotRecorder: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDel
     @objc func exportFile(_ call:CAPPluginCall) {
         DispatchQueue.main.async { do {
             let name=call.getString("name") ?? "",content=call.getString("content") ?? ""
-            guard ["rollspot.gpx","rollspot.geojson"].contains(name),content.utf8.count<=10000000 else { throw RecordingError.invalid("Invalid export") }
+            guard ["surfskate.gpx","surfskate.geojson","rollspot.gpx","rollspot.geojson"].contains(name),content.utf8.count<=10000000 else { throw RecordingError.invalid("Invalid export") }
             let directory=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
             try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
             let url=directory.appendingPathComponent(name)

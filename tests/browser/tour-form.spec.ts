@@ -1,0 +1,36 @@
+import { test, expect } from "@playwright/test";
+import { mockGps, gpsFix } from "./gps";
+
+test("icon choices and the asphalt slider preserve saved tour values", async ({ page }) => {
+  await mockGps(page);
+  await page.addInitScript(() => localStorage.setItem("rollspot_lang", "de"));
+  await page.route("https://tiles.openfreemap.org/planet", route => route.fulfill({ json: { tilejson: "3.0.0", tiles: ["https://tiles.openfreemap.org/rollspot-test/{z}/{x}/{y}.pbf"], minzoom: 0, maxzoom: 14 } }));
+  await page.route("https://tiles.openfreemap.org/rollspot-test/**", route => route.fulfill({ status: 204 }));
+  await page.goto("/");
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "REC", exact: true }).click();
+  await expect(page.getByRole("region", { name: "GPS recording" })).toBeVisible();
+  await gpsFix(page, 6.955);
+  await expect(page.getByText(/GPS ±5 M/)).toBeVisible();
+  await page.waitForTimeout(1200);
+  await gpsFix(page, 6.95512);
+  await expect(page.locator(".telemetry")).toContainText("0.01");
+  await page.getByRole("button", { name: "STOP", exact: true }).click();
+  const slider = page.getByRole("slider", { name: "ASPHALT", exact: true });
+  await slider.press("ArrowLeft");
+  await slider.press("ArrowLeft");
+  await expect(slider).toHaveValue("2");
+  await page.getByRole("group", { name: "Tour-Typ", exact: true }).getByRole("radio", { name: "CARVE", exact: true }).check();
+  await page.getByRole("group", { name: "Regensicher", exact: true }).getByRole("radio", { name: "Teilweise", exact: true }).check();
+  await page.getByRole("group", { name: "Verkehr", exact: true }).getByRole("radio", { name: "Viel", exact: true }).check();
+  await page.getByLabel("Tour-Name", { exact: true }).fill("Slider test");
+  await page.getByRole("button", { name: "LOKAL SPEICHERN", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Slider test", exact: true })).toBeVisible();
+  await expect(page.locator(".asphalt")).toContainText("██░░░");
+  await expect(page.locator(".specs")).toContainText("TYPE: CARVE");
+  await expect(page.locator(".specs")).toContainText("RAIN-SAFE: PARTIAL");
+  await expect(page.locator(".specs")).toContainText("TRAFFIC: HIGH");
+  await page.getByRole("button", { name: "VERÖFFENTLICHEN", exact: true }).click();
+  await expect(slider).toHaveValue("2");
+  await expect(page.getByRole("group", { name: "Regensicher", exact: true }).getByRole("radio", { name: "Teilweise", exact: true })).toBeChecked();
+});
