@@ -10,7 +10,8 @@
 - [x] Record first successful TestFlight run `48176717510`, build 1, source `975bf83`; installation/use confirmed by Jan. Keep initial delivery separate from acceptance of this patch.
 - [ ] Obtain Jan's board-storage decision (device-only or account synchronization) and implement private boards/mileage as a separate follow-up; no historical attribution has been invented.
 - [x] Inspect the connected callers, CSS precedence and final source diff; confirm no semantic native-package changes from asset sync and no debug logging left in source.
-- [ ] Push/PR and remote CI for this patch (not performed; changes are local).
+- [x] Commit/push the implementation (`231e0f3`) and open PR #2.
+- [ ] Complete green remote CI: initial web/database/Edge Functions passed; both iOS attempts acquired no hosted arm64 runner. Retry on standard `macos-26-intel`, without skipping tests or using paid larger runners.
 - [ ] Merge after approval, create a new protected TestFlight run and have Jan confirm the map, menus, keyboard and selections on the actual iPhone.
 
 The first broad local browser run exposed a fixture race (a test opened an empty IndexedDB before app initialization) and one WebKit timeout under five workers. The fixture now initializes the documented v1 stores when necessary; browser concurrency is capped at two. No retry-based masking was added. Native GPS/background reliability, authenticated cloud privacy checks and website/SMTP readiness are not established by these UI tests.

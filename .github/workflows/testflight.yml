@@ -10,7 +10,8 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     environment: testflight
-    runs-on: macos-latest
+    # shortcut: hosted arm64 capacity is exhausted; revisit when GitHub resolves it.
+    runs-on: macos-26-intel
     timeout-minutes: 40
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}

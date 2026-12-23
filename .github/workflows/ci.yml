@@ -60,7 +60,8 @@ jobs:
       - if: always()
         run: supabase stop --no-backup
   ios:
-    runs-on: macos-latest
+    # shortcut: hosted arm64 capacity is exhausted; revisit when GitHub resolves it.
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
