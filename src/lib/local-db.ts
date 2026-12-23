@@ -1,3 +1,4 @@
+// Keep the installed database name so the rebrand preserves existing recordings and tours.
 const DB_NAME = "rollspot-v2";
 let opened: Promise<IDBDatabase> | undefined;
 function database(): Promise<IDBDatabase> {
@@ -7,7 +8,7 @@ function database(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => { for (const name of ["recordings", "tours", "cache"]) request.result.createObjectStore(name); };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => { opened = undefined; reject(request.error); };
-    request.onblocked = () => reject(new Error("Close other RollSpot tabs to update local storage"));
+    request.onblocked = () => reject(new Error("Close other Surfskate tabs to update local storage"));
   });
   return opened;
 }

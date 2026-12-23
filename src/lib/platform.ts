@@ -26,7 +26,7 @@ export function tourUrl(t: Pick<Tour, "id" | "visibility" | "share_token" | "loc
 }
 export async function shareTour(t: Tour): Promise<"shared" | "copied"> {
   const url = tourUrl(t);
-  if (isNative()) { await Share.share({ title: t.title, text: "RollSpot · " + t.title, url }); return "shared"; }
+  if (isNative()) { await Share.share({ title: t.title, text: "Surfskate · " + t.title, url }); return "shared"; }
   if (navigator.share) { await navigator.share({ title: t.title, url }); return "shared"; }
   if (!navigator.clipboard) throw new Error("Sharing needs HTTPS; copy the address from your browser");
   await navigator.clipboard.writeText(url); return "copied";

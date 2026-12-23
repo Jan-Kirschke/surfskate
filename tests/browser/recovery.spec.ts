@@ -42,7 +42,7 @@ test("interrupted recording recovers paused and exports separate resume segments
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "GPX", exact: true }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("rollspot.gpx");
+  expect(file.suggestedFilename()).toBe("surfskate.gpx");
   const gpx = await readFile((await file.path())!, "utf8");
   expect(gpx.match(/<trkseg>/g)).toHaveLength(2);
   expect(gpx.match(/<trkpt /g)).toHaveLength(4);

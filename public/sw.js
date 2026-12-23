@@ -1,4 +1,4 @@
-const CACHE = "rollspot-shell-v2";
+const CACHE = "surfskate-shell-v3";
 const SHELL = ["/", "/impressum/", "/datenschutz/", "/manifest.webmanifest", "/icon-192.png"];
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -12,7 +12,7 @@ self.addEventListener("install", event => {
   })());
 });
 self.addEventListener("activate", event => {
-  event.waitUntil((async () => { for (const key of await caches.keys()) if (key.startsWith("rollspot-shell-") && key !== CACHE) await caches.delete(key); await self.clients.claim(); })());
+  event.waitUntil((async () => { for (const key of await caches.keys()) if ((key.startsWith("surfskate-shell-") || key.startsWith("rollspot-shell-")) && key !== CACHE) await caches.delete(key); await self.clients.claim(); })());
 });
 self.addEventListener("fetch", event => {
   const r = event.request, url = new URL(r.url);

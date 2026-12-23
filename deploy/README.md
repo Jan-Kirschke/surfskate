@@ -2,10 +2,18 @@
 
 No additional server or paid plan is required without Jan's separate approval. First inspect available RAM/disk, current reverse proxy and services on the existing Hetzner host. Do not overwrite another site's Caddy/Nginx/Traefik configuration or occupy its ports blindly.
 
+## Surfskate display-name change
+
+The source now calls the app **Surfskate**, including iOS `CFBundleDisplayName`/`CFBundleName`, Capacitor app name, PWA/web metadata, icons/splash, permission/consent text and exports. A new approved TestFlight build is required before the installed app can show these changes.
+
+In **App Store Connect → Apps → the existing app → App Information**, change the localized **Name** to **Surfskate** and save. Use the existing app record, not a new app or bundle ID. Name availability is confirmed only when Apple accepts the save. The current CI team key has Developer access for uploads; Apple lists Account Holder, Admin, App Manager or Marketing for editing app information. Do not broaden or replace the key just for this rename. See [Apple: View and edit app information](https://developer.apple.com/help/app-store-connect/create-an-app-record/view-and-edit-app-information).
+
+The store-record rename has not been performed or verified by the agent. Cloud email templates/sender branding are also not verified by this source-only rename; there are no custom email templates in this repository. Do not change auth URLs, DNS, provisioning identifiers, signing material or GitHub secrets as an incidental rename. The existing configured hostname/callbacks continue to work; moving to a `surfskate` hostname needs a coordinated DNS/HTTPS, Supabase allowlist and universal-link rollout that preserves old links.
+
 ## Required from Jan
 
 1. Supabase EU project created; public URL and publishable key entered in `.env.local` for local checks. Production values go into GitHub repository variables below.
-2. Apple membership activated, Team ID copied from Membership details. Create the explicit Bundle ID `de.jankirschke.rollspot`, enable Associated Domains, then create the RollSpot app in App Store Connect using that identifier.
+2. Apple membership activated, Team ID copied from Membership details. Create the explicit Bundle ID `de.jankirschke.rollspot`, enable Associated Domains, use the existing App Store Connect app with that identifier; update its display name to Surfskate as described above.
 3. Full public operator postal address. Correct email: `mail@jankirschke.de`. Address must be confirmed before a public launch, not replaced with dummy data.
 4. Hetzner host access via a restricted deployment user and a pinned SSH host key. Confirm who manages DNS for `jankirschke.de`. Never send private credentials through chat.
 5. Configure a production SMTP provider in Supabase Auth; default Supabase email is not enough for unrestricted community sign-in.
@@ -35,6 +43,10 @@ Custom SMTP is not configured. Supabase's default email service only accepts pro
 
 Five anonymous live API smoke checks passed: shops return HTTP 200 with five rows; the empty catalogue returns 200; an unknown tour returns 404; an invalid tour ID returns 400; account deletion without authentication returns 401. These checks do not establish authenticated publication, valid bearer-link access, signed photos, cross-account isolation or successful authorized deletion. Keep those as separate acceptance checks; browser Magic Link delivery/sign-in has been confirmed by Jan, while production SMTP and native sign-in remain open. Revoke the temporary local management token after setup/tests if it is no longer needed; never move it to a `NEXT_PUBLIC_*` variable.
 
+## First TestFlight delivery
+
+PR #1 was merged by Jan into `main` at `975bf83`. The manual [TestFlight run 48176717510](https://github.com/Jan-Kirschke/surfskate/actions/runs/48176717510) completed successfully on 2026-12-08, run number/build 1. Jan confirmed installation and use on his iPhone, then reported a gray map and horizontally scrolling controls. Signing/archive/upload is no longer an outstanding setup step; the follow-up fixes still need a new build and physical-device acceptance. No public release or website deployment is established by this.
+
 ## GitHub variables
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -60,7 +72,7 @@ The `testflight` environment is configured and read back: only the `main` branch
 
 The `production` environment and hosting access are still pending. Private key material belongs only in encrypted GitHub Secrets or a local ignored signing directory. Do not use a public repository for certificate storage.
 
-Local release checks can read the ignored configuration explicitly with `node --env-file=.env.local scripts/prepare-release.mjs`; GitHub workflows inject their environment directly. Both configured public Supabase key variables are checked, including an unused fallback: publishable keys and legacy anon JWTs are allowed, server/management credentials are rejected. `APPLE_TEAM_ID` is now present with the expected format; the local release preflight passed and generated the Git-ignored association file. This does not independently verify Apple membership or deploy the association file. The four public build variables listed above have also been configured and read back in GitHub. All seven required secret names are now present in the protected `testflight` environment after Jan's manual setup; actual macOS import/signing and upload remain untested.
+Local release checks can read the ignored configuration explicitly with `node --env-file=.env.local scripts/prepare-release.mjs`; GitHub workflows inject their environment directly. Both configured public Supabase key variables are checked, including an unused fallback: publishable keys and legacy anon JWTs are allowed, server/management credentials are rejected. `APPLE_TEAM_ID` is now present with the expected format; the local release preflight passed and generated the Git-ignored association file. This does not independently verify Apple membership or deploy the association file. The four public build variables listed above have also been configured and read back in GitHub. All seven required secret names are present in the protected `testflight` environment after Jan's manual setup; the first successful signing/upload run is recorded above. Values were not read back, changed or rotated.
 
 ## Signing from Windows
 
@@ -76,7 +88,7 @@ A Mac is not required locally. A new RSA-2048 signing key and CSR have been prep
 
 All signing files are Git-ignored. Existing key material was not overwritten. Keep the key and password together securely; do not delete or regenerate them after requesting a certificate.
 
-Local certificate checks passed for Distribution type/code-signing usage, configured Team ID, key match, validity through 2027-12-08, and chain signatures/dates against Apple WWDR G3 and Apple Root CA downloaded from Apple's official HTTPS PKI endpoints. The expected Apple distribution marker OIDs are present. Generic OpenSSL policy verification reports error 34 for Apple's proprietary critical extensions; that check is not marked passed, and no blanket critical-extension or TLS-verification bypass was applied. macOS Keychain import, Apple trust/revocation checks and actual code signing remain unverified.
+Local certificate checks passed for Distribution type/code-signing usage, configured Team ID, key match, validity through 2027-12-08, and chain signatures/dates against Apple WWDR G3 and Apple Root CA downloaded from Apple's official HTTPS PKI endpoints. The expected Apple distribution marker OIDs are present. Generic OpenSSL policy verification reports error 34 for Apple's proprietary critical extensions; that check is not marked passed, and no blanket critical-extension or TLS-verification bypass was applied. macOS import and actual signing subsequently succeeded in the first TestFlight workflow. Independent Apple trust/revocation-policy checks are not claimed.
 
 For Windows/OpenSSL exports, keep password input and output sources distinct (input file and child-process environment); using the same single-line password file twice makes OpenSSL try to read a nonexistent second line. Never put the password itself in command-line arguments.
 
@@ -86,7 +98,7 @@ Both CMS layers were cryptographically checked with their distinct Apple trust c
 
 The App Store Connect record and team key were verified with HTTP 200 on a read-only lookup: bundle ID `de.jankirschke.rollspot`, name `RollSpot`, primary locale `de-DE`, SKU `rollspot-ios`. For scoped diagnostic JWTs, include the request's filter/fields query in `scope`; using only `GET /v1/apps` produced 403 and was fixed without changing the key's role. No API credentials, JWTs or private key contents were printed.
 
-Next, review the feature branch through a pull request before merging to `main`. Start the manual TestFlight workflow only after Jan authorizes the release attempt, then let him approve the protected environment himself. Keep the first installation/internal acceptance separate from inviting outside testers or a public launch. No signed archive or TestFlight upload has been made. Do not revoke existing certificates without checking their users. Apple login and license acceptance stay with Jan; never share an Apple password or 2FA code.
+For follow-up fixes, review the pull request before merging to `main`. Start another manual TestFlight run only after Jan authorizes the release attempt, and let him approve the protected environment himself. Keep device acceptance separate from inviting outside testers or a public launch. Do not revoke existing certificates without checking their users. Apple login and license acceptance stay with Jan; never share an Apple password or 2FA code.
 
 The release workflow verifies the profile's application identifier and imports the certificate into an ephemeral macOS keychain. Its App Store Connect API key is used only for upload. Start a new workflow run to obtain a new build number; rerunning a job after a successful upload can reuse a rejected duplicate number.
 
@@ -103,4 +115,4 @@ Verify HTTPS, auth emails, both tour visibility modes and private photos before 
 
 ## Outstanding release checks
 
-The workflows are preparation, not proof of a release. The live backend migration and function deployment are complete as recorded above; Auth URL verification and user-confirmed browser Magic Link delivery/sign-in are complete; production SMTP, native login and authenticated tour/photo end-to-end access checks remain open. Keep production SMTP delivery, website deployment, signing/upload, TestFlight installation and locked-screen outdoor tests unchecked until actually executed. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.
+Workflow definitions alone are not proof of a release. The live backend migration/function deployment and Auth URL verification are complete; browser Magic Link sign-in and the first TestFlight installation are user-confirmed. The signing/upload workflow has succeeded as recorded above. Production SMTP, website deployment, native login, authenticated tour/photo access, acceptance of the map/layout fixes and locked-screen outdoor tests remain open. Review App Store privacy answers, the privacy statement, processing agreements and real operator address together before a public launch.
