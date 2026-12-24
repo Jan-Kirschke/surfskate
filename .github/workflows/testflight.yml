@@ -84,7 +84,13 @@ jobs:
           for(const name of ['KEY_ID','ISSUER_ID','KEY'])if(!process.env[name])throw new Error('Missing App Store Connect secret: '+name);
           writeFileSync(process.env.RUNNER_TEMP+'/appstore-key.json',JSON.stringify({key_id:process.env.KEY_ID,issuer_id:process.env.ISSUER_ID,key:Buffer.from(process.env.KEY,'base64').toString('utf8')}),{mode:0o600});
           JS
-          fastlane run upload_to_testflight api_key_path:"$RUNNER_TEMP/appstore-key.json" ipa:"$RUNNER_TEMP/export/App.ipa" skip_waiting_for_build_processing:true
+          shopt -s nullglob
+          IPA_FILES=("$RUNNER_TEMP/export/"*.ipa)
+          if [ "${#IPA_FILES[@]}" -ne 1 ]; then
+            echo "Expected exactly one exported IPA, found ${#IPA_FILES[@]}" >&2
+            exit 1
+          fi
+          fastlane run upload_to_testflight api_key_path:"$RUNNER_TEMP/appstore-key.json" ipa:"${IPA_FILES[0]}" skip_waiting_for_build_processing:true
       - name: Remove signing material
         if: always()
         shell: bash
