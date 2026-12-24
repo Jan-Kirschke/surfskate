@@ -6,7 +6,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 
 test("TestFlight uploads the exported IPA regardless of its name and rejects missing or ambiguous exports",()=>{
- const workflow=readFileSync(new URL("../.github/workflows/testflight.yml",import.meta.url),"utf8");
+ const workflow=readFileSync(new URL("../.github/workflows/testflight.yml",import.meta.url),"utf8").replaceAll("\r\n","\n");
  const upload=workflow.match(/^          (?:shopt -s nullglob\n[\s\S]*?)?fastlane run upload_to_testflight[^\n]*/m)?.[0];
  assert.ok(upload,"Upload command must exist");
  const directory=mkdtempSync(path.join(tmpdir(),"rollspot-upload-test-"));

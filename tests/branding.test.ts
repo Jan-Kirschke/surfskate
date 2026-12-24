@@ -21,7 +21,8 @@ test("Surfskate is the installable app name without changing existing app or rec
   assert.match(read("ios/App/App/RollSpotRecorder.swift"), /appendingPathComponent\("RollSpot",isDirectory:true\)/);
   const icons = JSON.parse(read("ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json"));
   assert.equal(icons.images[0].filename, "Surfskate.png");
-  assert.match(read("public/icon.svg"), /<title>Surfskate<\/title>/);
+  assert.match(read("scripts/prepare-icons.mjs"), /sharp\("public\/logo\.jpg"\)/);
+  assert.doesNotMatch(read("src/app/layout.tsx"), /icon\.svg/);
   const lock = JSON.parse(read("package-lock.json"));
   assert.equal(JSON.parse(read("package.json")).name, "surfskate");
   assert.equal(lock.name, "surfskate");
