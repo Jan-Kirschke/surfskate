@@ -17,6 +17,8 @@ export function SurfskateMap(props: Props) {
   useEffect(()=>{
     const m=new maplibregl.Map({container:element.current!,style:concreteStyle,center:[COLOGNE_CENTER.lng,COLOGNE_CENTER.lat],zoom:COLOGNE_CENTER.zoom,attributionControl:{compact:true},renderWorldCopies:false});
     map.current=m;
+    const resize = new ResizeObserver(() => m.resize());
+    resize.observe(element.current!);
     const bounds=()=>{const b=m.getBounds();latest.current.onBounds({west:Math.max(-180,b.getWest()),east:Math.min(180,b.getEast()),south:Math.max(-85,b.getSouth()),north:Math.min(85,b.getNorth())})};
     m.on("load",()=>{
       for(const id of ["tours","selected","recording","anchors","position"])m.addSource(id,{type:"geojson",data:empty()});
@@ -32,7 +34,7 @@ export function SurfskateMap(props: Props) {
     });
     m.on("moveend",bounds);
     m.on("error",()=>latest.current.onError("Map data could not be loaded. Recording still works without map tiles."));
-    return ()=>{setReady(false);m.remove();map.current=null};
+    return ()=>{resize.disconnect();setReady(false);m.remove();map.current=null};
   },[]);
   useEffect(()=>{
     if(!ready||!map.current)return;
