@@ -1,4 +1,23 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
+import type { TourType } from "./types";
+
+export const TOUR_TYPE_COLORS: Record<TourType, string> = {
+  cruise: "#1F6E8C",
+  carve: "#FF4D00",
+  "bank-run": "#7A3E9D",
+  pumptrack: "#2E7D4F",
+};
+
+export const tourColorExpression: ExpressionSpecification = [
+  "match",
+  ["get", "tour_type"],
+  "cruise", TOUR_TYPE_COLORS.cruise,
+  "carve", TOUR_TYPE_COLORS.carve,
+  "bank-run", TOUR_TYPE_COLORS["bank-run"],
+  "pumptrack", TOUR_TYPE_COLORS.pumptrack,
+  "#535A52",
+];
+
 export const concreteStyle: StyleSpecification = {
   version: 8,
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",

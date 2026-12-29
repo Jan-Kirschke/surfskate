@@ -2,7 +2,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { concreteStyle } from "@/lib/map-style";
+import { concreteStyle, tourColorExpression } from "@/lib/map-style";
 import { COLOGNE_CENTER } from "@/lib/seed-cologne";
 import { recordingGeometry } from "@/lib/tracking";
 import type { Bounds, Coordinate, Recording, Shop, Tour, Waypoint } from "@/lib/types";
@@ -22,9 +22,9 @@ export function SurfskateMap(props: Props) {
     const bounds=()=>{const b=m.getBounds();latest.current.onBounds({west:Math.max(-180,b.getWest()),east:Math.min(180,b.getEast()),south:Math.max(-85,b.getSouth()),north:Math.min(85,b.getNorth())})};
     m.on("load",()=>{
       for(const id of ["tours","selected","recording","anchors","position"])m.addSource(id,{type:"geojson",data:empty()});
-      for(const source of ["tours","selected"]){
-        for(const dashed of [false,true])m.addLayer({id:`${source}-${dashed?"mixed":"flow"}`,source,type:"line",filter:dashed?["<",["get","surface"],4]:[">=",["get","surface"],4],layout:{"line-cap":dashed?"butt":"round","line-join":"round"},paint:{"line-color":source==="selected"?"#FF4D00":"#535A52","line-width":source==="selected"?5:3,...(dashed?{"line-dasharray":[2,1.5]}:{})}});
-      }
+      for(const dashed of [false,true])m.addLayer({id:`tours-${dashed?"mixed":"flow"}`,source:"tours",type:"line",filter:dashed?["<",["get","surface"],4]:[">=",["get","surface"],4],layout:{"line-cap":dashed?"butt":"round","line-join":"round"},paint:{"line-color":tourColorExpression,"line-width":3.5,"line-opacity":0.88,...(dashed?{"line-dasharray":[2,1.5]}:{})}});
+      m.addLayer({id:"selected-casing",source:"selected",type:"line",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#111211","line-width":9,"line-opacity":0.9}});
+      for(const dashed of [false,true])m.addLayer({id:`selected-${dashed?"mixed":"flow"}`,source:"selected",type:"line",filter:dashed?["<",["get","surface"],4]:[">=",["get","surface"],4],layout:{"line-cap":dashed?"butt":"round","line-join":"round"},paint:{"line-color":tourColorExpression,"line-width":5.5,...(dashed?{"line-dasharray":[2,1.5]}:{})}});
       m.addLayer({id:"live-track",source:"recording",type:"line",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#FF4D00","line-width":5}});
       m.addLayer({id:"endpoints",source:"anchors",type:"circle",paint:{"circle-radius":4,"circle-color":"#F5F5F2","circle-stroke-width":1.5,"circle-stroke-color":"#111211"}});
       m.addLayer({id:"location-halo",source:"position",type:"circle",paint:{"circle-radius":12,"circle-color":"#FF4D00","circle-opacity":0.18}});
@@ -38,12 +38,12 @@ export function SurfskateMap(props: Props) {
   },[]);
   useEffect(()=>{
     if(!ready||!map.current)return;
-    data(map.current,"tours",{type:"FeatureCollection",features:props.tours.map(t=>({type:"Feature",geometry:t.geometry,properties:{id:t.id,surface:t.surface}}))});
+    data(map.current,"tours",{type:"FeatureCollection",features:props.tours.map(t=>({type:"Feature",geometry:t.geometry,properties:{id:t.id,surface:t.surface,tour_type:t.tour_type}}))});
   },[ready,props.tours]);
   useEffect(()=>{
     if(!ready||!map.current)return;
     const t=props.selected;
-    data(map.current,"selected",{type:"FeatureCollection",features:t?[{type:"Feature",geometry:t.geometry,properties:{id:t.id,surface:t.surface}}]:[]});
+    data(map.current,"selected",{type:"FeatureCollection",features:t?[{type:"Feature",geometry:t.geometry,properties:{id:t.id,surface:t.surface,tour_type:t.tour_type}}]:[]});
     const points=(t?.geometry.coordinates??[]).flat();
     data(map.current,"anchors",{type:"FeatureCollection",features:points.length?[points[0],points.at(-1)!].map(p=>({type:"Feature",geometry:{type:"Point",coordinates:p},properties:{}})):[]});
   },[ready,props.selected]);

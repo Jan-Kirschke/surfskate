@@ -7,8 +7,13 @@ test("icon choices and the asphalt slider preserve saved tour values", async ({ 
   await page.route("https://tiles.openfreemap.org/planet", route => route.fulfill({ json: { tilejson: "3.0.0", tiles: ["https://tiles.openfreemap.org/rollspot-test/{z}/{x}/{y}.pbf"], minzoom: 0, maxzoom: 14 } }));
   await page.route("https://tiles.openfreemap.org/rollspot-test/**", route => route.fulfill({ status: 204 }));
   await page.goto("/");
+  const rec = page.getByRole("button", { name: "REC", exact: true });
+  await expect(rec.locator("svg.surfskate-icon")).toBeVisible();
+  for (const label of ["CRUISE", "CARVE", "BANK-RUN", "PUMPTRACK"]) {
+    await expect(page.locator(".map-key")).toContainText(label);
+  }
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "REC", exact: true }).click();
+  await rec.click();
   await expect(page.getByRole("region", { name: "GPS recording" })).toBeVisible();
   await gpsFix(page, 6.955);
   await expect(page.getByText(/GPS ±5 M/)).toBeVisible();
@@ -30,6 +35,15 @@ test("icon choices and the asphalt slider preserve saved tour values", async ({ 
   await expect(page.locator(".specs")).toContainText("TYPE: CARVE");
   await expect(page.locator(".specs")).toContainText("RAIN-SAFE: PARTIAL");
   await expect(page.locator(".specs")).toContainText("TRAFFIC: HIGH");
+  await page.getByRole("textbox", { name: "Kommentare", exact: true }).fill("Super Flow am Nachmittag");
+  await page.getByRole("button", { name: "KOMMENTIEREN", exact: true }).click();
+  await expect(page.locator(".comment-list")).toContainText("Super Flow am Nachmittag");
+  await page.reload();
+  await page.getByRole("button", { name: /TOUREN IM BILD/ }).click();
+  await page.getByRole("button", { name: /Slider test/ }).click();
+  await expect(page.locator(".comment-list")).toContainText("Super Flow am Nachmittag");
+  await page.getByRole("button", { name: "Kommentar löschen", exact: true }).click();
+  await expect(page.getByText("Noch keine Kommentare.")).toBeVisible();
   await page.getByRole("button", { name: "VERÖFFENTLICHEN", exact: true }).click();
   await expect(slider).toHaveValue("2");
   await expect(page.getByRole("group", { name: "Regensicher", exact: true }).getByRole("radio", { name: "Teilweise", exact: true })).toBeChecked();

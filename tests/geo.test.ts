@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TOUR_TYPE_COLORS, tourColorExpression } from "../src/lib/map-style.ts";
 import { haversineMeters, routeInBounds, validCoordinate } from "../src/lib/geo.ts";
 import { appendFix, newRecording, transition, recordingDistance, recordingSeconds, recordingGeometry, addWaypoint, simplify, tourGpx } from "../src/lib/tracking.ts";
 import type { Fix, Tour } from "../src/lib/types.ts";
@@ -72,4 +73,14 @@ test("GPX escapes user text and keeps pause segments", () => {
   assert.ok(xml.includes('creator="Surfskate"'));
   assert.ok(xml.includes("A &lt; B &amp; &quot;C&quot;"));
   assert.equal(xml.match(/<trkseg>/g)?.length,2);
+});
+test("every tour type has a distinct map color in the style expression", () => {
+  const types = ["cruise", "carve", "bank-run", "pumptrack"] as const;
+  const colors = types.map(type => TOUR_TYPE_COLORS[type]);
+  const expr = tourColorExpression as unknown[];
+  assert.equal(new Set(colors).size, types.length);
+  for (const type of types) {
+    assert.ok(expr.includes(type));
+    assert.ok(expr.includes(TOUR_TYPE_COLORS[type]));
+  }
 });

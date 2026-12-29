@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
-select plan(21);
+select plan(35);
 insert into auth.users(id,email,raw_user_meta_data) values
 ('11111111-1111-4111-8111-111111111111','owner@example.invalid','{"nickname":"Owner"}'),
 ('22222222-2222-4222-8222-222222222222','other@example.invalid','{"nickname":"Other"}');
@@ -15,6 +15,8 @@ select lives_ok($$select public.publish_tour(public.test_tour_payload('bbbbbbbb-
 select is((select count(*)::integer from public.tours),2,'owner reads both tours');
 select lives_ok($$select public.publish_tour(public.test_tour_payload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','public'))$$,'retry publication keeps its identifier');
 select is((select count(*)::integer from public.tours),2,'retry does not duplicate tours');
+select lives_ok($$select public.add_tour_comment('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Smooth flat concrete')$$,'owner comments on own public tour');
+select lives_ok($$select public.add_tour_comment('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Private link note')$$,'owner comments on own link-only tour');
 reset role;
 update public.tour_share_links set token='cccccccc-cccc-4ccc-8ccc-cccccccccccc' where tour_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 insert into public.tour_waypoints(id,tour_id,kind,lat,lng,time,photo_path,position) values('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','bank',50.95,6.98,1796680000000,'11111111-1111-4111-8111-111111111111/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.webp',0);
@@ -31,14 +33,30 @@ select ok(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','dddddd
 select ok(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc') is not null,'valid bearer link grants access');
 select is(jsonb_array_length(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc')->'waypoints'),1,'valid token exposes only the authorized tour waypoints');
 select throws_ok($$select token from public.tour_share_links$$,'42501',null,'anonymous cannot enumerate tokens');
+select is((select count(*)::integer from public.read_tour_comments('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')),1,'anonymous reads public tour comments');
+select is((select count(*)::integer from public.read_tour_comments('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',null)),0,'anonymous cannot read link-only comments without token');
+select is((select count(*)::integer from public.read_tour_comments('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc')),1,'anonymous reads link-only comments with valid token');
+select is((select count(*)::integer from public.tour_comments),1,'anonymous cannot query link-only comments directly');
+select throws_ok($$select public.add_tour_comment('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Anon comment')$$,'42501',null,'anonymous cannot post comments');
 set local role authenticated;
 set local request.jwt.claim.sub='22222222-2222-4222-8222-222222222222';
 select is((select count(*)::integer from public.tour_share_links),0,'other account cannot enumerate tokens');
 select throws_ok($$select public.publish_tour(public.test_tour_payload('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','public'))$$,'42501','Not your tour','another account cannot overwrite a tour');
+select lives_ok($$select public.add_tour_comment('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Great carve line')$$,'other account comments on public tour');
+select throws_ok($$select public.add_tour_comment('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','No token')$$,'42501','Tour unavailable','other account cannot comment on link-only tour without token');
+select lives_ok($$select public.add_tour_comment('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Nice secret bank','cccccccc-cccc-4ccc-8ccc-cccccccccccc')$$,'other account comments on link-only tour with valid token');
+delete from public.tour_comments where tour_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and author_id='11111111-1111-4111-8111-111111111111';
+select is((select count(*)::integer from public.tour_comments where tour_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and author_id='11111111-1111-4111-8111-111111111111'),1,'other account cannot delete owner comment');
+delete from public.tour_comments where tour_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' and author_id='22222222-2222-4222-8222-222222222222';
+select is((select count(*)::integer from public.read_tour_comments('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc')),1,'other account can delete own comment');
 insert into public.blocked_contributors(user_id,blocked_id) values(auth.uid(),'11111111-1111-4111-8111-111111111111');
 select lives_ok($$insert into public.blocked_contributors(user_id,blocked_id) values(auth.uid(),'11111111-1111-4111-8111-111111111111') on conflict do nothing$$,'repeated blocking is idempotent without update privileges');
 select is((select count(*)::integer from public.tours),0,'blocked contributor is excluded from listings');
 select ok(public.read_shared_tour('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') is null,'block is also applied to public direct links');
 select ok(public.read_shared_tour('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc') is null,'block is applied to bearer links');
+select is((select count(*)::integer from public.read_tour_comments('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')),0,'blocked contributor hides comments on their tours');
+set local request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';
+delete from public.tour_comments where tour_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and author_id='22222222-2222-4222-8222-222222222222';
+select is((select count(*)::integer from public.read_tour_comments('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')),1,'tour owner can moderate and delete other user comments on own tour');
 select * from finish();
 rollback;
