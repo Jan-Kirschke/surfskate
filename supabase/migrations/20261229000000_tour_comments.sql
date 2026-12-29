@@ -19,8 +19,11 @@ grant select on public.tour_comments to anon, authenticated;
 grant delete on public.tour_comments to authenticated;
 
 create policy "read visible tour comments" on public.tour_comments for select using (
-  exists (select 1 from public.tours t where t.id = tour_id)
-  and not exists (select 1 from public.blocked_contributors b where b.user_id = auth.uid() and b.blocked_id = author_id)
+  author_id = auth.uid()
+  or (
+    exists (select 1 from public.tours t where t.id = tour_id)
+    and not exists (select 1 from public.blocked_contributors b where b.user_id = auth.uid() and b.blocked_id = author_id)
+  )
 );
 create policy "delete own comment or on own tour" on public.tour_comments for delete to authenticated using (
   author_id = auth.uid()
