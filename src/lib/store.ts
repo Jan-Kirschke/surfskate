@@ -2,9 +2,9 @@ import { App } from "@capacitor/app";
 import { getSupabaseClient } from "./supabase";
 import { SEED_SHOPS } from "./seed-cologne";
 import { localRead, localValues, localWrite } from "./local-db";
-import { SITE_URL, isNative, authRedirectUrl } from "./platform";
+import { SITE_URL, isNative, authRedirectUrl, newId } from "./platform";
 import { validateTour } from "./tracking";
-import type { Bounds, Shop, Tour, UserSession, Waypoint } from "./types";
+import type { Bounds, Shop, Tour, TourComment, UserSession, Waypoint } from "./types";
 
 export async function getSession(): Promise<UserSession | null> {
   const client = getSupabaseClient();
@@ -118,10 +118,15 @@ export async function saveTour(tour: Tour, user: UserSession | null): Promise<To
   if (error) throw error;
   const saved = data as Tour;
   await localWrite("tours", tour.id, undefined);
+  const pendingComments = await localRead<TourComment[]>("cache", `comments:${tour.id}`);
+  if (pendingComments?.length) {
+    for (const c of pendingComments) await client.rpc("add_tour_comment", { p_tour_id: saved.id, p_body: c.body, p_token: saved.share_token ?? null }).then(() => {}, () => {});
+    await localWrite("cache", `comments:${tour.id}`, undefined);
+  }
   return saved;
 }
 export async function deleteTour(tour: Tour): Promise<void> {
-  if (tour.local) { await localWrite("tours", tour.id, undefined); return; }
+  if (tour.local) { await localWrite("tours", tour.id, undefined); await localWrite("cache", `comments:${tour.id}`, undefined); return; }
   const client = getSupabaseClient();
   if (!client) throw new Error("Backend not connected");
   const { error } = await client.functions.invoke("account-actions", { body: { action: "delete-tour", id: tour.id } });
@@ -146,5 +151,40 @@ export async function blockContributor(id: string): Promise<void> {
   const client = getSupabaseClient(), user = await getSession();
   if (!client || !user) throw new Error("Sign in to block a contributor");
   const { error } = await client.from("blocked_contributors").upsert({ user_id: user.id, blocked_id: id }, { ignoreDuplicates: true });
+  if (error) throw error;
+}
+export async function readTourComments(tour: Tour): Promise<TourComment[]> {
+  if (tour.local) return (await localRead<TourComment[]>("cache", `comments:${tour.id}`)) ?? [];
+  const client = getSupabaseClient();
+  if (!client) return [];
+  const { data, error } = await client.rpc("read_tour_comments", { p_tour_id: tour.id, p_token: tour.share_token ?? null });
+  if (error) throw error;
+  return (data || []) as TourComment[];
+}
+export async function addTourComment(tour: Tour, body: string, user: UserSession | null): Promise<TourComment> {
+  const clean = body.trim();
+  if (!clean || clean.length > 500) throw new Error("Comment must be 1 to 500 characters");
+  if (tour.local) {
+    const comment: TourComment = { id: newId(), tour_id: tour.id, author_id: user?.id ?? "", author_nickname: user?.nickname ?? "Rider", body: clean, created_at: new Date().toISOString(), local: true };
+    const existing = (await localRead<TourComment[]>("cache", `comments:${tour.id}`)) ?? [];
+    await localWrite("cache", `comments:${tour.id}`, [...existing, comment]);
+    return comment;
+  }
+  const client = getSupabaseClient();
+  if (!client || !user) throw new Error("Sign in to comment");
+  const { data, error } = await client.rpc("add_tour_comment", { p_tour_id: tour.id, p_body: clean, p_token: tour.share_token ?? null });
+  if (error) throw error;
+  return data as TourComment;
+}
+export async function deleteTourComment(tour: Tour, commentId: string): Promise<void> {
+  if (tour.local) {
+    const existing = (await localRead<TourComment[]>("cache", `comments:${tour.id}`)) ?? [];
+    const next = existing.filter(c => c.id !== commentId);
+    await localWrite("cache", `comments:${tour.id}`, next.length ? next : undefined);
+    return;
+  }
+  const client = getSupabaseClient();
+  if (!client) throw new Error("Backend not connected");
+  const { error } = await client.from("tour_comments").delete().eq("id", commentId);
   if (error) throw error;
 }

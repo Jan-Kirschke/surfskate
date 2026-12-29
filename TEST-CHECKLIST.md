@@ -9,6 +9,9 @@ Nur im Stand bedienen. Für Veröffentlichung und Löschtests Testdaten verwende
 - [ ] Auf dem Homescreen erscheint das neue Bild als Icon; App-Name ist „Surfskate“.
 - [ ] Kaltstart: Startbildschirm zeigt das neue Logo, danach erscheint die Karte ohne dauerhaft weißen Bildschirm.
 - [ ] Karte füllt das Display; keine abgeschnittenen Buttons an Notch, Statusleiste oder Home-Indikator.
+- [ ] Mit offenem Menü/Formular zwischen Hoch- und Querformat wechseln: kein seitliches Scrollen, Karte passt sich an, Schließen bleibt erreichbar.
+- [ ] Bildschirmtastatur öffnen/schließen: aktives Feld sichtbar, Formularaktionen durch Scrollen erreichbar, Eingaben bleiben erhalten.
+- [ ] Optional am Rechner: Browserfenster von schmal bis Desktop vergrößern; Liste und Dialoge passen sich an.
 - [ ] Karte verschieben/zoomen, Tour antippen und Liste öffnen/schließen. Keine festhängende Oberfläche.
 - [ ] Menü, Hilfe, Impressum und Datenschutz öffnen; danach zurück zur Karte.
 - [ ] DE/EN umschalten; Auswahl bleibt nach erneutem Start erhalten.

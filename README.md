@@ -4,7 +4,7 @@ Tour-first surfskate discovery and GPS recording. Concrete UI, MapLibre/OpenFree
 
 ## App name and upgrade compatibility
 
-The product is **Surfskate** (previously RollSpot): web/PWA titles, native display names and permission text, the S app icon and launch screen, share text, consent and legal text, and GPX/GeoJSON export names use the new brand.
+The product is **Surfskate** (previously RollSpot): web/PWA titles, native display names and permission text, the supplied surfskate illustration as app icon and launch-screen logo, share text, consent and legal text, and GPX/GeoJSON export names use the new brand.
 
 The existing bundle ID `de.jankirschke.rollspot`, auth scheme `rollspot://auth`, configured `rollspot.jankirschke.de` URLs, IndexedDB `rollspot-v2`, language key, native `RollSpot` journal folder, bridge/Swift package names and signed provisioning files intentionally remain stable. This is an update of the same installed app, not a second app or a data migration. New shell caches use `surfskate-shell-v3` and clean up obsolete app-shell caches only. The App Store Connect display name requires the separate owner-side change documented in [deploy/README.md](deploy/README.md); changing DNS/hosting URLs is a separate coordinated rollout, not a blind text replacement.
 
@@ -26,6 +26,12 @@ npm run test:e2e
 The preview server binds to `127.0.0.1:3000`; `HOST=0.0.0.0` exposes it to the LAN. GPS, clipboard and service workers need HTTPS (localhost is the browser exception). LAN HTTP is not an end-to-end phone test.
 
 Copy `.env.local.example` to `.env.local`. Set the public Supabase URL and publishable/anon key. **Never place a service-role key, Apple private key or SSH key in `NEXT_PUBLIC_*`, source control or chat.** Without backend configuration, routes can be recorded and saved on-device but cannot be shared online. Browser recording is foreground-only; use the native app for locked-screen capture.
+
+## Responsive layout
+
+The shared CSS adapts the map, toolbar, list, recording controls and dialogs to the available space. Narrow screens use bottom sheets; from 740 CSS pixels dialogs sit at the side. Safe-area insets protect controls from notches and the home indicator. Forms wrap and scroll instead of shrinking touch targets. Dialogs follow the visual viewport when the on-screen keyboard opens; a ResizeObserver keeps the map canvas aligned with its container.
+
+`tests/browser/mobile.spec.ts` covers 280–1440 CSS pixels, portrait/landscape, window resizing and a simulated keyboard viewport in Chromium and WebKit. Desktop browser emulation does not replace checking a real iPhone keyboard, safe areas or native GPS. See [TEST-CHECKLIST.md](TEST-CHECKLIST.md).
 
 ## Implementation and verification status
 

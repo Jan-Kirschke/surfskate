@@ -71,3 +71,12 @@ export interface TourFilters {
 }
 export interface Bounds { west: number; south: number; east: number; north: number }
 export interface UserSession { id: string; nickname: string }
+export interface TourComment {
+  id: string;
+  tour_id: string;
+  author_id: string;
+  author_nickname: string;
+  body: string;
+  created_at: string;
+  local?: boolean;
+}
