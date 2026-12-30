@@ -1,4 +1,4 @@
-rollspot.jankirschke.de {
+surfskate.jankirschke.de {
     root * /srv/rollspot/current
     encode zstd gzip
     header {

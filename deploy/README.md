@@ -24,12 +24,12 @@ The additive migration `20261207000000_rollspot_v2.sql` has been applied to the 
 
 Auth URLs were configured manually in **Supabase Dashboard → Authentication → URL Configuration** and verified through the Management API. The earlier write request returned HTTP 403; token permissions were not broadened. The production URL matches after normalizing its optional trailing slash, and both local callbacks and the native iOS callback are present:
 
-**Site URL:** `https://rollspot.jankirschke.de`
+**Site URL:** `https://surfskate.jankirschke.de`
 
 **Redirect URLs** (one entry each):
 
 ```text
-https://rollspot.jankirschke.de/
+https://surfskate.jankirschke.de/
 http://localhost:3000/
 http://127.0.0.1:3000/
 rollspot://auth
@@ -104,7 +104,7 @@ The release workflow verifies the profile's application identifier and imports t
 
 ## Hetzner website
 
-- Point `rollspot.jankirschke.de` to the inspected server. Add an AAAA record only if IPv6 actually works there.
+- Point `surfskate.jankirschke.de` to the inspected server. Add an AAAA record only if IPv6 actually works there.
 - Make `/srv/rollspot/releases` writable by the restricted deployment user; the reverse proxy needs read-only access to the release files and `current` symlink.
 - Integrate `deploy/Caddyfile` with the existing reverse proxy, or translate the same static routing/security headers to its current software. No Node server or local Supabase stack is needed.
 - Open only the required web ports and the existing restricted SSH access. Automatic HTTPS must succeed.

@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 25
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-      NEXT_PUBLIC_SITE_URL: https://rollspot.jankirschke.de
+      NEXT_PUBLIC_SITE_URL: https://surfskate.jankirschke.de
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       NEXT_PUBLIC_OPERATOR_NAME: Jan Kirschke
@@ -67,5 +67,5 @@ jobs:
           ssh -o StrictHostKeyChecking=yes "$USER@$HOST" "set -eu; mkdir -p /srv/rollspot/releases/$GITHUB_SHA; tar -xzf /srv/rollspot/releases/$GITHUB_SHA.tar.gz -C /srv/rollspot/releases/$GITHUB_SHA; ln -sfn /srv/rollspot/releases/$GITHUB_SHA /srv/rollspot/next; mv -Tf /srv/rollspot/next /srv/rollspot/current"
       - name: Check HTTPS and universal-link association
         run: |
-          curl --fail --retry 3 https://rollspot.jankirschke.de/ -o /dev/null
-          curl --fail https://rollspot.jankirschke.de/.well-known/apple-app-site-association -o /dev/null
+          curl --fail --retry 3 https://surfskate.jankirschke.de/ -o /dev/null
+          curl --fail https://surfskate.jankirschke.de/.well-known/apple-app-site-association -o /dev/null

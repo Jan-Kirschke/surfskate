@@ -6,7 +6,7 @@ Tour-first surfskate discovery and GPS recording. Concrete UI, MapLibre/OpenFree
 
 The product is **Surfskate** (previously RollSpot): web/PWA titles, native display names and permission text, the supplied surfskate illustration as app icon and launch-screen logo, share text, consent and legal text, and GPX/GeoJSON export names use the new brand.
 
-The existing bundle ID `de.jankirschke.rollspot`, auth scheme `rollspot://auth`, configured `rollspot.jankirschke.de` URLs, IndexedDB `rollspot-v2`, language key, native `RollSpot` journal folder, bridge/Swift package names and signed provisioning files intentionally remain stable. This is an update of the same installed app, not a second app or a data migration. New shell caches use `surfskate-shell-v3` and clean up obsolete app-shell caches only. The App Store Connect display name requires the separate owner-side change documented in [deploy/README.md](deploy/README.md); changing DNS/hosting URLs is a separate coordinated rollout, not a blind text replacement.
+The existing bundle ID `de.jankirschke.rollspot`, auth scheme `rollspot://auth`, IndexedDB `rollspot-v2`, language key, native `RollSpot` journal folder, bridge/Swift package names and signed provisioning files intentionally remain stable. This is an update of the same installed app, not a second app or a data migration. New shell caches use `surfskate-shell-v3` and clean up obsolete app-shell caches only. The App Store Connect display name requires the separate owner-side change documented in [deploy/README.md](deploy/README.md); changing DNS/hosting URLs is a separate coordinated rollout, not a blind text replacement.
 
 ## Local development
 
@@ -45,7 +45,7 @@ The obsolete v1 spot components have been removed. Legacy database tables and br
 
 1. Create a new EU-region project and enter its public configuration locally.
 2. Apply **only** `supabase/migrations/20261207000000_rollspot_v2.sql` (CLI migrations or SQL Editor). `supabase/schema.sql` is the historical v1 schema, not the v2 installation path.
-3. Set Auth Site URL to `https://rollspot.jankirschke.de`. Allow redirects to that URL and `rollspot://auth`, plus localhost for development. Keep email confirmation enabled and anonymous sign-up disabled.
+3. Set Auth Site URL to `https://surfskate.jankirschke.de`. Allow redirects to that URL and `rollspot://auth`, plus localhost for development. Keep email confirmation enabled and anonymous sign-up disabled.
 4. Configure your own SMTP provider for real users. Supabase's default email delivery has restrictive recipient/rate limits; creating a project does not configure production email.
 5. Deploy `tour-access` and `account-actions`. They explicitly validate access/identity; public tour access is intentionally callable without an account. Their platform `SUPABASE_*` server secrets remain server-side.
 6. Confirm `tour-photos` is **private**, WebP-only, maximum 2 MB. Link-only photos are available only after token verification through short-lived signed URLs.

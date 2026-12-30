@@ -10,7 +10,7 @@ for(const name of ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY","NEXT_PUBLIC_SUPABASE_
  if(value.startsWith("eyJ")){const payload=JSON.parse(Buffer.from(value.split(".")[1],"base64url"));assert.equal(payload.role,"anon","Only the public anon key may be embedded")}
 }
 assert.equal(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).protocol,"https:");
-assert.equal(process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/,""),"https://rollspot.jankirschke.de","Update the iOS associated domain before changing the release hostname");
+assert.equal(process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/,""),"https://surfskate.jankirschke.de","Update the iOS associated domain before changing the release hostname");
 assert.match(process.env.APPLE_TEAM_ID,/^[A-Z0-9]{10}$/);
 assert.ok(process.env.NEXT_PUBLIC_OPERATOR_ADDRESS.trim().length>10,"Complete operator address required for public release");
 await mkdir("public/.well-known",{recursive:true});

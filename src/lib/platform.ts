@@ -3,7 +3,7 @@ import { Share } from "@capacitor/share";
 import { Browser } from "@capacitor/browser";
 import type { Tour } from "./types.ts";
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rollspot.jankirschke.de").replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://surfskate.jankirschke.de").replace(/\/$/, "");
 export const isNative = () => Capacitor.getPlatform() === "ios";
 export const authRedirectUrl = () => isNative() ? "rollspot://auth" : window.location.origin + "/";
 

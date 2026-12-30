@@ -7,7 +7,7 @@ test("web magic links return to the origin holding the PKCE verifier, without th
   t.mock.method(Capacitor, "getPlatform", () => "web");
   const original = Object.getOwnPropertyDescriptor(globalThis, "window");
   try {
-    for (const origin of ["http://localhost:3000", "http://127.0.0.1:4173", "https://rollspot.jankirschke.de"]) {
+    for (const origin of ["http://localhost:3000", "http://127.0.0.1:4173", "https://surfskate.jankirschke.de"]) {
       Object.defineProperty(globalThis, "window", { configurable: true, value: { location: { origin, href: `${origin}/?tour=test#key=private-link` } } });
       assert.equal(authRedirectUrl(), `${origin}/`);
     }

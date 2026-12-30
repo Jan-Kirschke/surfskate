@@ -16,7 +16,7 @@ test("release preflight rejects missing config and server credentials, then writ
  const directory=mkdtempSync(path.join(tmpdir(),"rollspot-release-test-"));
  const script=fileURLToPath(new URL("../scripts/prepare-release.mjs",import.meta.url));
  const baseEnv:NodeJS.ProcessEnv={PATH:process.env.PATH,TEMP:process.env.TEMP,SYSTEMROOT:process.env.SYSTEMROOT,NODE_ENV:"test"};
- const env={...baseEnv,NEXT_PUBLIC_SUPABASE_URL:"https://example.supabase.co",NEXT_PUBLIC_SITE_URL:"https://rollspot.jankirschke.de",NEXT_PUBLIC_OPERATOR_NAME:"Test Operator",NEXT_PUBLIC_OPERATOR_EMAIL:"test@example.invalid",NEXT_PUBLIC_OPERATOR_ADDRESS:"Teststraße 1, 12345 Teststadt",APPLE_TEAM_ID:"TEST123456",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_synthetic_test"};
+ const env={...baseEnv,NEXT_PUBLIC_SUPABASE_URL:"https://example.supabase.co",NEXT_PUBLIC_SITE_URL:"https://surfskate.jankirschke.de",NEXT_PUBLIC_OPERATOR_NAME:"Test Operator",NEXT_PUBLIC_OPERATOR_EMAIL:"test@example.invalid",NEXT_PUBLIC_OPERATOR_ADDRESS:"Teststraße 1, 12345 Teststadt",APPLE_TEAM_ID:"TEST123456",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_synthetic_test"};
  try{
   assert.notEqual(spawnSync(process.execPath,[script],{cwd:directory,env:baseEnv,encoding:"utf8"}).status,0);
   for(const key of ["sb_secret_synthetic_test","sbp_synthetic_management_token"]){
